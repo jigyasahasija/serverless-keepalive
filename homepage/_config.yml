@@ -1,0 +1,23 @@
+title: Learning Keep-Alive Policies for Serverless Functions
+description: >-
+  Predicting, per function, whether a warm serverless execution environment
+  will be reused soon, using production traces from Azure and Huawei.
+course: CS 7641 Machine Learning · Fall 2026
+team_name: Group 23
+repo_url: https://github.gatech.edu/hgujarathi3/CS7641-Group-23
+
+# baseurl is left unset on purpose: GitHub Pages fills it in at build time
+# (/pages/<user>/<repo> on GT GitHub Enterprise) and local preview serves from /.
+# Set it by hand only if the published site loads without styles.
+# baseurl: /pages/hgujarathi3/CS7641-Group-23
+
+permalink: pretty
+markdown: kramdown
+kramdown:
+  input: GFM
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+  - README.md

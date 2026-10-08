@@ -1,0 +1,30 @@
+{%- comment -%}
+  Renders _data/gantt.yml as a table with a timeline bar per task.
+  Usage: {% include gantt.html %}
+{%- endcomment -%}
+{%- assign tasks = site.data.gantt -%}
+{%- assign t0 = tasks.first.start | date: "%s" | plus: 0 -%}
+{%- assign t1 = tasks.first.end | date: "%s" | plus: 86400 -%}
+{%- assign first_day = tasks.first.start -%}
+{%- assign last_day = tasks.first.end -%}
+{%- for task in tasks -%}
+  {%- assign s = task.start | date: "%s" | plus: 0 -%}
+  {%- assign e = task.end | date: "%s" | plus: 86400 -%}
+  {%- if s < t0 %}{% assign t0 = s %}{% assign first_day = task.start %}{% endif -%}
+  {%- if e > t1 %}{% assign t1 = e %}{% assign last_day = task.end %}{% endif -%}
+{%- endfor -%}
+{%- assign span = t1 | minus: t0 -%}
+<table class="gantt">
+<thead>
+<tr><th>Task</th><th>Owner</th><th>Start</th><th>End</th><th class="gantt-timeline">{{ first_day | date: "%b %-d" }} to {{ last_day | date: "%b %-d, %Y" }}</th></tr>
+</thead>
+<tbody>
+{%- for task in tasks -%}
+{%- assign s = task.start | date: "%s" | plus: 0 -%}
+{%- assign e = task.end | date: "%s" | plus: 86400 -%}
+{%- assign left = s | minus: t0 | times: 100.0 | divided_by: span | round: 2 -%}
+{%- assign width = e | minus: s | times: 100.0 | divided_by: span | round: 2 %}
+<tr{% if task.milestone %} class="gantt-milestone"{% endif %}><td>{{ task.task }}</td><td>{{ task.owner }}</td><td>{{ task.start | date: "%b %-d" }}</td><td>{{ task.end | date: "%b %-d" }}</td><td class="gantt-timeline"><div class="gantt-track"><div class="gantt-bar" style="left: {{ left }}%; width: {{ width }}%"></div></div></td></tr>
+{%- endfor %}
+</tbody>
+</table>
