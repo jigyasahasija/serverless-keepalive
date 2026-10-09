@@ -25,7 +25,7 @@ git push origin main
 
 # gh-pages holds homepage/ as its root. A plain push (no --force) fails
 # instead of overwriting if someone else published something newer.
-split="$(git subtree split --prefix homepage HEAD)"
+split="$(git subtree split --quiet --prefix homepage HEAD)"
 git push origin "$split":refs/heads/gh-pages
 
 echo "Published $(git rev-parse --short HEAD). The site updates in about a minute."

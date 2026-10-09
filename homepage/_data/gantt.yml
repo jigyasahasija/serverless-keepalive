@@ -6,23 +6,23 @@
   end: 2026-10-09
   milestone: true
 - task: Download traces, write loaders, exploratory analysis
-  owner: Member 1, Member 2
+  owner: Arav Chadha, Jigyasa Hasija
   start: 2026-10-10
   end: 2026-10-20
 - task: Preprocessing and feature pipeline
-  owner: Member 1, Member 2
+  owner: Arav Chadha, Jigyasa Hasija
   start: 2026-10-17
   end: 2026-10-27
 - task: Trace-driven simulator and non-ML baselines
-  owner: Member 4
+  owner: Jerry Chen
   start: 2026-10-20
   end: 2026-11-03
 - task: "Clustering: PCA, KMeans, GaussianMixture"
-  owner: Member 3
+  owner: Noella Wang
   start: 2026-10-24
   end: 2026-11-06
 - task: Logistic regression and first gradient boosting model
-  owner: Member 5
+  owner: Harsh Gujarathi
   start: 2026-10-27
   end: 2026-11-08
 - task: Midterm checkpoint report
@@ -31,19 +31,19 @@
   end: 2026-11-13
   milestone: true
 - task: Gradient boosting tuning and idle-time regressor
-  owner: Member 5
+  owner: Harsh Gujarathi
   start: 2026-11-14
   end: 2026-11-24
 - task: LSTM (stretch)
-  owner: Member 3
+  owner: Noella Wang
   start: 2026-11-14
   end: 2026-11-28
 - task: Huawei evaluation and cross-provider transfer
-  owner: Member 1, Member 4
+  owner: Arav Chadha, Jerry Chen
   start: 2026-11-16
   end: 2026-11-30
 - task: Results by frequency tier, figures
-  owner: Member 2
+  owner: Jigyasa Hasija
   start: 2026-11-25
   end: 2026-12-03
 - task: Final report and video

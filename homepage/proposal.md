@@ -83,17 +83,14 @@ We expect gradient boosting to beat logistic regression, with periodic functions
 
 The plan works back from the [course schedule](https://mahdi-roozbahani.github.io/CS46417641-fall2026/docs/course-info/course-schedule-mahdi/): proposal Oct 9, midterm checkpoint Nov 13, final report Dec 8.
 
-{% comment %} TODO: owners in _data/gantt.yml are still "Member N" placeholders. {% endcomment %}
 {% include gantt.html %}
 
 ## Contribution Table
 
-{% comment %} TODO: suggested split from the draft, not a record. Replace with real names and what each person did. {% endcomment %}
-
-| Name     | Proposal Contributions                           |
-| -------- | ------------------------------------------------ |
-| Member 1 | Introduction and literature review               |
-| Member 2 | Dataset description, problem definition          |
-| Member 3 | Methods                                          |
-| Member 4 | Results and discussion, references               |
-| Member 5 | Gantt chart, GitHub Pages site, slides and video |
+| Name            | Proposal Contributions                                           |
+| --------------- | ---------------------------------------------------------------- |
+| Arav Chadha     | Introduction and literature review                               |
+| Jigyasa Hasija  | Dataset description, problem definition                          |
+| Noella Wang     | Methods                                                          |
+| Jerry Chen      | Results and discussion, references, revision and source check    |
+| Harsh Gujarathi | Gantt chart, GitHub Pages site, slides and video                 |
