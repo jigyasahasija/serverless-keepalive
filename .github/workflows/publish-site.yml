@@ -2,13 +2,17 @@ name: Publish site
 
 # GitHub Pages builds only from the root or /docs of a branch, so homepage/
 # is copied to the root of gh-pages, where Pages runs its Jekyll build.
+#
+# No runner picks up jobs for this repo on GT GitHub (runs stay queued), so
+# the push trigger is commented out. Publish with ./publish.sh instead, which
+# runs the same push. Restore the trigger if a runner becomes available.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "homepage/**"
-      - ".github/workflows/publish-site.yml"
   workflow_dispatch:
+  # push:
+  #   branches: [main]
+  #   paths:
+  #     - "homepage/**"
+  #     - ".github/workflows/publish-site.yml"
 
 permissions:
   contents: write
