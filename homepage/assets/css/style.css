@@ -1,17 +1,18 @@
-/* Site styles. One serif family throughout, set like a paper. Light only. */
+/* Site styles: one column, one sans family, light only. */
 
 :root {
   color-scheme: light;
-  --ink: #000;
-  --muted: #555;
-  --rule: #bdbdbd;
-  --hairline: #e2e2e2;
-  --link: #0b3d91;
-  --visited: #5b2a86;
-  --bar: #3f5f8a;
-  --track: #e6e6e6;
-  --serif: "STIX Two Text", "Times New Roman", Times, serif;
-  --mono: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --ink: #222;
+  --muted: #666b72;
+  --line: #e3e6ea;
+  --line-strong: #c9ced6;
+  --navy: #003057;
+  --link: #1f5fbf;
+  --bar: #8fb0e3;
+  --track: #eef0f3;
+  --code-bg: #f3f4f6;
+  --sans: "Source Sans 3", "Source Sans Pro", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Source Code Pro", Menlo, Consolas, monospace;
 }
 
 *,
@@ -29,18 +30,19 @@ body {
   margin: 0;
   background: #fff;
   color: var(--ink);
-  font-family: var(--serif);
-  font-size: 1.1875rem;
-  line-height: 1.5;
+  font-family: var(--sans);
+  font-size: 1.125rem;
+  line-height: 1.6;
 }
 
 a {
   color: var(--link);
-  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 
-main a:visited {
-  color: var(--visited);
+a:hover {
+  color: var(--navy);
 }
 
 a:focus-visible {
@@ -66,26 +68,28 @@ a:focus-visible {
 .masthead,
 main,
 .site-footer {
-  max-width: 43rem;
+  max-width: 46rem;
   margin: 0 auto;
-  padding-left: 1.25rem;
-  padding-right: 1.25rem;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
 }
 
 .masthead {
-  padding-top: 2.25rem;
+  padding-top: 2.5rem;
 }
 
 .site-title {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.3;
+  color: var(--navy);
 }
 
 h1.site-title {
-  font-size: 2.1rem;
+  font-size: 2.3rem;
   line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
 .site-title a {
@@ -98,33 +102,43 @@ h1.site-title {
 }
 
 .site-course {
-  margin: 0.25rem 0 0;
+  margin: 0.2rem 0 0;
   color: var(--muted);
 }
 
 .site-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.15rem 1.4rem;
-  margin-top: 0.9rem;
-  padding-bottom: 0.7rem;
-  border-bottom: 1px solid var(--ink);
+  gap: 0 1.6rem;
+  margin-top: 1.1rem;
+  border-bottom: 1px solid var(--line);
 }
 
-.site-nav a[aria-current="page"] {
+.site-nav a {
+  padding: 0.35rem 0 0.55rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
   color: var(--ink);
-  font-weight: 700;
   text-decoration: none;
 }
 
+.site-nav a:hover {
+  color: var(--link);
+}
+
+.site-nav a[aria-current="page"] {
+  border-bottom-color: var(--navy);
+  color: var(--navy);
+  font-weight: 600;
+}
+
 main {
-  padding-top: 2rem;
+  padding-top: 2.25rem;
   padding-bottom: 1rem;
 }
 
 .site-footer {
-  margin-top: 3rem;
-  padding-top: 0.8rem;
+  margin-top: 3.5rem;
   padding-bottom: 2.5rem;
   font-size: 0.9rem;
   color: var(--muted);
@@ -132,34 +146,34 @@ main {
 
 .site-footer p {
   margin: 0;
-  padding-top: 0.8rem;
-  border-top: 1px solid var(--rule);
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
 }
 
 /* Report header */
 
 .page-header {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.75rem;
 }
 
 .meta {
-  margin: 0.3rem 0 0;
+  margin: 0.25rem 0 0;
   color: var(--muted);
 }
 
 .notice {
-  font-style: italic;
   color: var(--muted);
 }
 
 .contents {
-  margin: 0 0 1.75rem;
+  margin: 0 0 2rem;
   font-size: 1rem;
+  line-height: 1.5;
 }
 
 .contents p {
-  margin: 0 0 0.2rem;
-  font-weight: 700;
+  margin: 0 0 0.25rem;
+  font-weight: 600;
 }
 
 .contents ul {
@@ -169,7 +183,15 @@ main {
 }
 
 .contents li + li {
-  margin-top: 0.1rem;
+  margin-top: 0.15rem;
+}
+
+.contents a {
+  text-decoration: none;
+}
+
+.contents a:hover {
+  text-decoration: underline;
 }
 
 /* Text */
@@ -184,24 +206,27 @@ h4 {
 
 h1 {
   margin: 0;
-  font-size: 2.1rem;
+  font-size: 2.3rem;
+  letter-spacing: -0.01em;
+  color: var(--navy);
 }
 
 h2 {
-  margin: 2.4rem 0 0.6rem;
-  font-size: 1.45rem;
+  margin: 2.6rem 0 0.7rem;
+  font-size: 1.5rem;
+  color: var(--navy);
 }
 
 h3 {
-  margin: 1.5rem 0 0.35rem;
-  font-size: 1.22rem;
-  font-style: italic;
-  font-weight: 400;
+  margin: 1.6rem 0 0.4rem;
+  font-size: 1.17rem;
+  font-weight: 600;
 }
 
 h4 {
   margin: 1.25rem 0 0.3rem;
   font-size: 1rem;
+  font-weight: 600;
 }
 
 p,
@@ -211,45 +236,50 @@ table,
 pre,
 figure,
 blockquote {
-  margin: 0 0 0.95rem;
+  margin: 0 0 1rem;
 }
 
 ul,
 ol {
-  padding-left: 1.5rem;
+  padding-left: 1.4rem;
 }
 
 li + li {
-  margin-top: 0.3rem;
+  margin-top: 0.35rem;
 }
 
 code {
+  padding: 0.08em 0.3em;
+  border-radius: 3px;
+  background: var(--code-bg);
   font-family: var(--mono);
-  font-size: 0.82em;
+  font-size: 0.84em;
   overflow-wrap: anywhere;
 }
 
 pre {
-  padding: 0.75rem 0.9rem;
+  padding: 0.8rem 1rem;
   overflow-x: auto;
-  border: 1px solid var(--rule);
-  font-size: 0.85rem;
-  line-height: 1.45;
+  border-radius: 4px;
+  background: var(--code-bg);
+  font-size: 0.88rem;
+  line-height: 1.5;
 }
 
 pre code {
+  padding: 0;
+  background: none;
   font-size: inherit;
 }
 
 blockquote {
   margin-left: 0;
   padding-left: 1rem;
-  border-left: 2px solid var(--rule);
+  border-left: 3px solid var(--line-strong);
   color: var(--muted);
 }
 
-/* Tables: rule above and below, a thinner rule under the header.
-   Wide tables scroll inside themselves instead of widening the page. */
+/* Wide tables scroll inside themselves instead of widening the page. */
 
 table {
   display: block;
@@ -258,13 +288,13 @@ table {
   overflow-x: auto;
   border-collapse: collapse;
   font-size: 1rem;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 th,
 td {
-  padding: 0.4rem 0.9rem 0.4rem 0;
-  border-bottom: 1px solid var(--hairline);
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
@@ -275,14 +305,9 @@ td:last-child {
 }
 
 th {
-  border-top: 2px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
-  font-weight: 700;
+  border-bottom: 2px solid var(--line-strong);
+  font-weight: 600;
   white-space: nowrap;
-}
-
-tbody tr:last-child td {
-  border-bottom: 2px solid var(--ink);
 }
 
 td {
@@ -290,8 +315,8 @@ td {
 }
 
 figure {
-  margin-top: 1.5rem;
-  margin-bottom: 1.5rem;
+  margin-top: 1.75rem;
+  margin-bottom: 1.75rem;
 }
 
 img {
@@ -301,7 +326,7 @@ img {
 
 figcaption {
   margin-top: 0.4rem;
-  font-size: 1rem;
+  font-size: 0.95rem;
   color: var(--muted);
 }
 
@@ -326,13 +351,14 @@ mjx-container[display="true"] {
 }
 
 .gantt-timeline {
-  min-width: 9.5rem;
+  min-width: 10rem;
   vertical-align: middle;
 }
 
 .gantt-track {
   position: relative;
-  height: 0.55rem;
+  height: 0.6rem;
+  border-radius: 2px;
   background: var(--track);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -343,17 +369,18 @@ mjx-container[display="true"] {
   top: 0;
   bottom: 0;
   min-width: 3px;
+  border-radius: 2px;
   background: var(--bar);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
 
 .gantt-milestone td:first-child {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .gantt-milestone .gantt-bar {
-  background: var(--ink);
+  background: var(--navy);
 }
 
 /* Overview page */
@@ -369,7 +396,7 @@ mjx-container[display="true"] {
 }
 
 .team-name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .team-role::before {
@@ -385,9 +412,16 @@ mjx-container[display="true"] {
     padding-top: 1.5rem;
   }
 
+  .masthead,
+  main,
+  .site-footer {
+    padding-left: 1.1rem;
+    padding-right: 1.1rem;
+  }
+
   h1,
   h1.site-title {
-    font-size: 1.7rem;
+    font-size: 1.8rem;
   }
 }
 
@@ -412,12 +446,11 @@ mjx-container[display="true"] {
 
   .masthead {
     padding-top: 0;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--ink);
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--line-strong);
   }
 
-  main a,
-  main a:visited {
+  main a {
     color: var(--ink);
   }
 

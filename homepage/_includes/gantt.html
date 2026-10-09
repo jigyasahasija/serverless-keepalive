@@ -24,7 +24,7 @@
 {%- assign e = task.end | date: "%s" | plus: 86400 -%}
 {%- assign left = s | minus: t0 | times: 100.0 | divided_by: span | round: 2 -%}
 {%- assign width = e | minus: s | times: 100.0 | divided_by: span | round: 2 %}
-<tr{% if task.milestone %} class="gantt-milestone"{% endif %}><td>{{ task.task }}</td><td>{{ task.owner }}</td><td>{{ task.start | date: "%b %-d" }}</td><td>{{ task.end | date: "%b %-d" }}</td><td class="gantt-timeline"><div class="gantt-track"><div class="gantt-bar" style="left: {{ left }}%; width: {{ width }}%"></div></div></td></tr>
+<tr{% if task.milestone %} class="gantt-milestone"{% endif %}><td>{{ task.task }}</td><td>{{ task.owner | replace: ", ", ",<br>" }}</td><td>{{ task.start | date: "%b %-d" }}</td><td>{{ task.end | date: "%b %-d" }}</td><td class="gantt-timeline"><div class="gantt-track"><div class="gantt-bar" style="left: {{ left }}%; width: {{ width }}%"></div></div></td></tr>
 {%- endfor %}
 </tbody>
 </table>
