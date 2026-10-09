@@ -36,18 +36,18 @@ A fixed window wastes memory on functions that aren't coming back soon and still
 
 ### Data preprocessing
 
-1. Reshape and window: melt Azure's 1,440-column daily files into one long series per function, then build lag features and idle-time statistics over sliding windows (pandas `melt`, `rolling`).
-2. Transform and scale: `log1p` then `StandardScaler`, because counts and durations are heavy-tailed. Sine/cosine encodings keep 23:59 next to 00:00.
-3. Encode: `OneHotEncoder` for trigger group, and runtime where available.
-4. Reduce: `PCA` on each function's normalized 24-hour invocation profile, since clustering 1,440 raw dimensions is noisy.
-5. Split and balance: `TimeSeriesSplit` keeps folds chronological to prevent leakage, and `class_weight="balanced"` handles the rare positive class.
+1. Reshape and window: melt Azure's 1,440-column daily files into one long series per function, then build lag features and idle-time statistics over sliding windows (`pd.melt()`, `DataFrame.rolling()`).
+2. Transform and scale: `np.log1p()` then `sklearn.preprocessing.StandardScaler`, because counts and durations are heavy-tailed. Sine/cosine encodings keep 23:59 next to 00:00.
+3. Encode: `sklearn.preprocessing.OneHotEncoder` for trigger group, and runtime where available.
+4. Reduce: `sklearn.decomposition.PCA` on each function's normalized 24-hour invocation profile, since clustering 1,440 raw dimensions is noisy.
+5. Split and balance: `sklearn.model_selection.TimeSeriesSplit` keeps folds chronological to prevent leakage, and `class_weight="balanced"` handles the rare positive class.
 
 ### ML algorithms
 
-- `KMeans` and `GaussianMixture` (unsupervised): cluster the PCA-reduced profiles into workload types (periodic, bursty, sparse). Timer triggers fire at regular intervals \[1\], so periodic workloads should form their own cluster. KMeans gives fast hard labels; the mixture model allows stretched clusters and soft membership. The cluster ID becomes a supervised feature, helping functions with little history.
-- `LogisticRegression` (supervised): the baseline for the warm-within-k classifier. Its weights are easy to read, and its probabilities let us set the threshold from cold-start cost versus idle memory.
-- `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` (supervised): the same idle time means different things for a timer and an HTTP function, and trees can learn that interaction. The histogram version trains fast on millions of rows and handles missing values natively.
-- LSTM in PyTorch (supervised, stretch): reads raw count sequences to test whether learned features beat our hand-built ones.
+- `sklearn.cluster.KMeans` and `sklearn.mixture.GaussianMixture` (unsupervised): cluster the PCA-reduced profiles into workload types (periodic, bursty, sparse). Timer triggers fire at regular intervals \[1\], so periodic workloads should form their own cluster. KMeans gives fast hard labels; the mixture model allows stretched clusters and soft membership. The cluster ID becomes a supervised feature, helping functions with little history.
+- `sklearn.linear_model.LogisticRegression` (supervised): the baseline for the warm-within-k classifier. Its weights are easy to read, and its probabilities let us set the threshold from cold-start cost versus idle memory.
+- `sklearn.ensemble.HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` (supervised): the same idle time means different things for a timer and an HTTP function, and trees can learn that interaction. The histogram version trains fast on millions of rows and handles missing values natively.
+- `torch.nn.LSTM` (supervised, stretch): reads raw count sequences to test whether learned features beat our hand-built ones.
 
 Non-ML baselines: a fixed 10-minute keep-alive and a re-implemented hybrid histogram policy \[1\].
 
@@ -55,7 +55,7 @@ Non-ML baselines: a fixed 10-minute keep-alive and a re-implemented hybrid histo
 
 ### Metrics
 
-- Prediction: F1 and PR-AUC (`average_precision_score`) for the classifier, since plain accuracy would reward always predicting "evict". MAE on log idle time for the regressor.
+- Prediction: F1 and PR-AUC (`sklearn.metrics.average_precision_score()`) for the classifier, since plain accuracy would reward always predicting "evict". MAE on log idle time for the regressor.
 - Clustering: silhouette score and Davies-Bouldin index.
 - System, from a trace-driven simulator: cold-start rate and wasted memory-time (idle warm GB-minutes). False negatives become cold starts; false positives become wasted memory.
 

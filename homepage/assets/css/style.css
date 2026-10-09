@@ -226,6 +226,7 @@ li + li {
 code {
   font-family: var(--mono);
   font-size: 0.82em;
+  overflow-wrap: anywhere;
 }
 
 pre {
