@@ -2,7 +2,7 @@ title: Learning Keep-Alive Policies for Serverless Functions
 description: >-
   Predicting, per function, whether a warm serverless execution environment
   will be reused soon, using production traces from Azure and Huawei.
-course: CS 7641 Machine Learning · Fall 2026
+course: CS 7641 Machine Learning, Fall 2026
 team_name: Group 23
 repo_url: https://github.gatech.edu/hgujarathi3/CS7641-Group-23
 

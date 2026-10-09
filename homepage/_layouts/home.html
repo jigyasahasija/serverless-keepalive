@@ -2,31 +2,24 @@
 layout: default
 ---
 <article class="home">
-  <header class="page-header">
-    <p class="eyebrow">{{ site.course }} · {{ site.team_name }}</p>
-    <h1>{{ site.title }}</h1>
-  </header>
-
   {{ content }}
 
-  <h2 id="deliverables">Deliverables</h2>
-  <ul class="deliverables">
-    {%- assign reports = site.pages | where: "layout", "report" | sort: "order" %}
-    {%- for report in reports %}
-    <li>
-      <a class="deliverable" href="{{ report.url | relative_url }}">
-        <span class="deliverable-title">{{ report.title }}</span>
-        {%- if report.summary %}
-        <span class="deliverable-summary">{{ report.summary }}</span>
-        {%- endif %}
-        <span class="deliverable-meta">
-          {%- if report.due %}Due {{ report.due | date: "%b %-d, %Y" }}{% endif %}
-          {%- if report.status %} <span class="pill pill-{{ report.status | slugify }}">{{ report.status | capitalize }}</span>{% endif %}
-        </span>
-      </a>
-    </li>
-    {%- endfor %}
-  </ul>
+  <h2 id="reports">Reports</h2>
+  <table class="reports">
+    <thead>
+      <tr><th>Report</th><th>Due</th><th>What it covers</th></tr>
+    </thead>
+    <tbody>
+      {%- assign reports = site.pages | where: "layout", "report" | sort: "order" %}
+      {%- for report in reports %}
+      <tr>
+        <td><a href="{{ report.url | relative_url }}">{{ report.title }}</a></td>
+        <td>{% if report.due %}{{ report.due | date: "%b %-d, %Y" }}{% endif %}</td>
+        <td>{{ report.summary }}{% if report.status == "upcoming" %} Not posted yet.{% endif %}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
 
   {%- if site.data.team %}
   <h2 id="team">Team</h2>

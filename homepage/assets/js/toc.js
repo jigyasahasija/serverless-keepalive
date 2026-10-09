@@ -1,11 +1,12 @@
-// Lists the current page's sections under its entry in the sidebar.
+// Builds the "Contents" list at the top of a report from its h2 headings.
 (function () {
-  var active = document.querySelector('.site-nav a[aria-current="page"]');
+  var box = document.getElementById('contents');
   var headings = document.querySelectorAll('main h2[id]');
-  if (!active || headings.length < 2) return;
+  if (!box || headings.length < 2) return;
 
+  var label = document.createElement('p');
+  label.textContent = 'Contents';
   var list = document.createElement('ul');
-  list.className = 'nav-sections';
   headings.forEach(function (heading) {
     var item = document.createElement('li');
     var link = document.createElement('a');
@@ -14,5 +15,7 @@
     item.appendChild(link);
     list.appendChild(item);
   });
-  active.parentNode.appendChild(list);
+  box.appendChild(label);
+  box.appendChild(list);
+  box.hidden = false;
 })();

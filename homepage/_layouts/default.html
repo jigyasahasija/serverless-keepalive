@@ -3,8 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if page.url != "/" and page.title %}{{ page.title | escape }} · {% endif %}{{ site.title | escape }}</title>
+  <meta name="color-scheme" content="light">
+  <title>{% if page.url != "/" and page.title %}{{ page.title | escape }} | {% endif %}{{ site.title | escape }}</title>
   <meta name="description" content="{{ page.summary | default: site.description | strip_html | strip_newlines | escape }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,700;1,400;1,700&display=swap">
   <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
   {%- if page.math %}
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
@@ -12,34 +16,32 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="layout">
-    <aside class="sidebar">
-      <a class="site-title" href="{{ '/' | relative_url }}">{{ site.title }}</a>
-      <p class="site-course">{{ site.course }}<br>{{ site.team_name }}</p>
-
-      <nav class="site-nav" aria-label="Site">
-        <ul>
-          <li><a href="{{ '/' | relative_url }}"{% if page.url == "/" %} aria-current="page"{% endif %}>Overview</a></li>
-        </ul>
-        <p class="nav-heading">Project Breakdown</p>
-        <ul class="nav-group">
-          {%- assign reports = site.pages | where: "layout", "report" | sort: "order" %}
-          {%- for report in reports %}
-          <li><a href="{{ report.url | relative_url }}"{% if page.url == report.url %} aria-current="page"{% endif %}>{{ report.title }}</a></li>
-          {%- endfor %}
-        </ul>
-      </nav>
-
+  <header class="masthead">
+    {%- if page.url == "/" %}
+    <h1 class="site-title">{{ site.title }}</h1>
+    {%- else %}
+    <p class="site-title"><a href="{{ '/' | relative_url }}">{{ site.title }}</a></p>
+    {%- endif %}
+    <p class="site-course">{{ site.course }}, {{ site.team_name }}</p>
+    <nav class="site-nav" aria-label="Site">
+      <a href="{{ '/' | relative_url }}"{% if page.url == "/" %} aria-current="page"{% endif %}>Overview</a>
+      {%- assign reports = site.pages | where: "layout", "report" | sort: "order" %}
+      {%- for report in reports %}
+      <a href="{{ report.url | relative_url }}"{% if page.url == report.url %} aria-current="page"{% endif %}>{{ report.title }}</a>
+      {%- endfor %}
       {%- if site.repo_url %}
-      <p class="sidebar-footer"><a href="{{ site.repo_url }}">Repository</a></p>
+      <a href="{{ site.repo_url }}">Repository</a>
       {%- endif %}
-    </aside>
+    </nav>
+  </header>
 
-    <main id="main">
-      {{ content }}
-      <footer class="site-footer">{{ site.course }} · {{ site.team_name }} · Georgia Institute of Technology</footer>
-    </main>
-  </div>
+  <main id="main">
+    {{ content }}
+  </main>
+
+  <footer class="site-footer">
+    <p>{{ site.course }}, {{ site.team_name }}, Georgia Institute of Technology</p>
+  </footer>
   <script src="{{ '/assets/js/toc.js' | relative_url }}"></script>
 </body>
 </html>

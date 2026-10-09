@@ -3,23 +3,19 @@ layout: default
 ---
 <article class="report">
   <header class="page-header">
-    <p class="eyebrow">{{ site.title }}</p>
     <h1>{{ page.title }}</h1>
-    <ul class="meta">
-      {%- if page.due %}
-      <li>Due {{ page.due | date: "%b %-d, %Y" }}</li>
-      {%- endif %}
-      {%- if page.status %}
-      <li><span class="pill pill-{{ page.status | slugify }}">{{ page.status | capitalize }}</span></li>
-      {%- endif %}
-      {%- if page.video %}
-      <li><a href="{{ page.video }}">Video presentation</a></li>
-      {%- endif %}
-    </ul>
+    {%- if page.due or page.video %}
+    <p class="meta">
+      {%- if page.due %}Due {{ page.due | date: "%B %-d, %Y" }}{% if page.status == "draft" %} (draft){% endif %}{% endif %}
+      {%- if page.video %}{% if page.due %}. {% endif %}<a href="{{ page.video }}">Video presentation</a>{% endif %}
+    </p>
+    {%- endif %}
   </header>
 
   {%- if page.status == "upcoming" %}
-  <p class="notice">Outline only. This report{% if page.due %} is due {{ page.due | date: "%b %-d, %Y" }} and{% endif %} will be posted here.</p>
+  <p class="notice">This report has not been posted yet. The headings below are the planned outline.</p>
+  {%- else %}
+  <nav id="contents" class="contents" aria-label="Contents" hidden></nav>
   {%- endif %}
 
   {{ content }}
