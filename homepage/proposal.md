@@ -47,7 +47,7 @@ A fixed window wastes memory on functions that aren't coming back soon and still
 - `sklearn.cluster.KMeans` and `sklearn.mixture.GaussianMixture` (unsupervised): we group functions into workload types (periodic, bursty, sparse) and add the cluster as a feature. This should help most for functions with few past invocations. KMeans assumes round clusters, so we also try a mixture model.
 - `sklearn.linear_model.LogisticRegression` (supervised): whether a function is invoked again within k minutes is a binary classification task, so this is our baseline. It's easy to interpret, and its probability lets us set the cutoff from cold-start cost versus idle memory.
 - `sklearn.ensemble.HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` (supervised): our main models. Ten idle minutes means something different for a timer than for an HTTP function, which a linear model can't capture but trees can. They also train quickly on millions of rows. The regressor's idle-time prediction tells us how long to keep a function warm.
-- `torch.nn.LSTM` (supervised, stretch): takes raw invocation counts, to check whether learned features beat hand-built ones.
+- Decision models (Jev \[6\], Laya \[7\]; stretch): pretrained models that answer a typed yes/no question with a probability. We ask them our classifier's question and compare.
 
 Non-ML baselines: a fixed 10-minute keep-alive and a re-implemented hybrid histogram policy \[1\].
 
@@ -78,6 +78,10 @@ We expect gradient boosting to beat logistic regression, with periodic functions
 &#91;4\] A. Joosen *et al.*, "[How does it function? Characterizing long-term trends in production serverless workloads](https://dl.acm.org/doi/10.1145/3620678.3624783)," in *Proc. ACM Symp. Cloud Comput. (SoCC)*, Oct. 2023, pp. 443-458, doi: 10.1145/3620678.3624783.
 
 &#91;5\] M. Golec, G. K. Walia, M. Kumar, F. Cuadrado, S. S. Gill, and S. Uhlig, "[Cold start latency in serverless computing: A systematic review, taxonomy, and future directions](https://dl.acm.org/doi/10.1145/3700875)," *ACM Comput. Surv.*, vol. 57, no. 3, pp. 1-36, Mar. 2025, doi: 10.1145/3700875.
+
+&#91;6\] D. Almeida, "[Introducing System One models & Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev)," TypeSafe AI, Sep. 15, 2026. \[Online\]. Available: <https://typesafe.ai/blog/introducing-system-one-models-and-jev>
+
+&#91;7\] N. M, "[Laya: A System 1 decision engine](https://github.com/NandhaKishorM/laya)," Convai Innovations, Sep. 2026. \[Online\]. Available: <https://github.com/NandhaKishorM/laya>
 
 ## Gantt Chart
 

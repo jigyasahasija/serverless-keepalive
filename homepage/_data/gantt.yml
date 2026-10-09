@@ -1,5 +1,6 @@
 # One source for the Gantt chart shown in all three reports ({% include gantt.html %}).
 # milestone: true marks a graded deliverable.
+# Every task between milestones has two owners, and each member owns four tasks.
 - task: Proposal report, video and repository
   owner: All
   start: 2026-10-05
@@ -14,28 +15,32 @@
   start: 2026-10-17
   end: 2026-10-27
 - task: Trace-driven simulator and non-ML baselines
-  owner: Jerry Chen
+  owner: Jerry Chen, Harsh Gujarathi
   start: 2026-10-20
   end: 2026-11-03
 - task: "Clustering: PCA, KMeans, GaussianMixture"
-  owner: Noella Wang
+  owner: Noella Wang, Jigyasa Hasija
   start: 2026-10-24
   end: 2026-11-06
 - task: Logistic regression and first gradient boosting model
-  owner: Harsh Gujarathi
+  owner: Harsh Gujarathi, Arav Chadha
   start: 2026-10-27
   end: 2026-11-08
+- task: First simulator results on Azure
+  owner: Jerry Chen, Noella Wang
+  start: 2026-11-04
+  end: 2026-11-11
 - task: Midterm checkpoint report
   owner: All
   start: 2026-11-07
   end: 2026-11-13
   milestone: true
 - task: Gradient boosting tuning and idle-time regressor
-  owner: Harsh Gujarathi
+  owner: Harsh Gujarathi, Jerry Chen
   start: 2026-11-14
   end: 2026-11-24
-- task: LSTM (stretch)
-  owner: Noella Wang
+- task: Decision model comparison (Jev, Laya)
+  owner: Noella Wang, Harsh Gujarathi
   start: 2026-11-14
   end: 2026-11-28
 - task: Huawei evaluation and cross-provider transfer
@@ -43,7 +48,7 @@
   start: 2026-11-16
   end: 2026-11-30
 - task: Results by frequency tier, figures
-  owner: Jigyasa Hasija
+  owner: Jigyasa Hasija, Noella Wang
   start: 2026-11-25
   end: 2026-12-03
 - task: Final report and video
