@@ -3,7 +3,7 @@ layout: report
 title: Proposal
 order: 1
 due: 2026-10-09
-status: draft      # upcoming | draft | final
+status: final      # upcoming | draft | final
 video:             # YouTube Unlisted link
 summary: Background, problem definition, planned methods and expected results.
 math: true
