@@ -36,11 +36,11 @@ A fixed window wastes memory on functions that aren't coming back soon and still
 
 ### Data preprocessing
 
-1. Reshape and window: the models need each function's recent history, so we melt Azure's 1,440 minute columns into one series per function and compute lag features and idle-time statistics over sliding windows (`pd.melt()`, `DataFrame.rolling()`).
-2. Transform and scale: counts and durations are heavy-tailed, so we apply `np.log1p()` then `sklearn.preprocessing.StandardScaler`. Sine/cosine encoding keeps 23:59 close to 00:00.
-3. Encode: `sklearn.preprocessing.OneHotEncoder` turns trigger group (and runtime, where available) into numeric columns.
-4. Reduce: a 24-hour invocation profile has 1,440 dimensions, too many to cluster well, so we apply `sklearn.decomposition.PCA` first.
-5. Split and balance: `sklearn.model_selection.TimeSeriesSplit` keeps folds in time order to avoid leakage, and `class_weight="balanced"` handles class imbalance.
+1. Feature Engineering: the models need each function's recent history, so we melt Azure's 1,440 minute columns into one series per function and compute lag features and idle-time statistics over sliding windows (`pd.melt()`, `DataFrame.rolling()`).
+2. Data Transformation: counts and durations are heavy-tailed, so we apply `np.log1p()` then `sklearn.preprocessing.StandardScaler`. Sine/cosine encoding keeps 23:59 close to 00:00, and `sklearn.preprocessing.OneHotEncoder` turns trigger group (and runtime, where available) into numeric columns.
+3. Dimensionality Reduction: a 24-hour invocation profile has 1,440 dimensions, too many to cluster well, so we apply `sklearn.decomposition.PCA` first.
+4. Sampling Data: `sklearn.model_selection.TimeSeriesSplit` keeps folds in time order to avoid leakage.
+5. Imbalanced Data: `class_weight="balanced"` handles class imbalance.
 
 ### ML algorithms
 
