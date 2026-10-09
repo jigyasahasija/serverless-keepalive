@@ -358,6 +358,7 @@ mjx-container[display="true"] {
 
 /* Overview page */
 
+.reports td:first-child,
 .reports td:nth-child(2) {
   white-space: nowrap;
 }
