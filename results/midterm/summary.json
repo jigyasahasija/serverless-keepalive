@@ -134,5 +134,19 @@
   "regressor": {
     "MAE log1p idle (gradient boosting)": 0.15971747847215914,
     "MAE log1p idle (last gap)": 0.2015893098166512
+  },
+  "prewarm_choice": {
+    "pair": [
+      0.5,
+      0.99
+    ],
+    "validation_days": [
+      7,
+      8
+    ],
+    "validation": {
+      "cold %": 11.905252980043327,
+      "waste vs fixed 10 %": 89.8714416345557
+    }
   }
 }

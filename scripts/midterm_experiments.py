@@ -1,6 +1,7 @@
 # Experiments for the midterm report: clustering (PCA + KMeans / GaussianMixture), the two supervised classifiers
 # (logistic regression, gradient boosting) of "invoked again within k minutes", an idle-time regressor, and all of
-# them run as keep-alive policies in the simulator next to the baselines.
+# them run as keep-alive policies in the simulator next to the baselines, plus learned pre-warm windows from quantile
+# models of the next gap, with the quantile pair chosen on a validation split inside the training days.
 #
 # Writes results/midterm/*.json and *.csv, and the report's figures to homepage/assets/images/midterm/.
 #   uv run python scripts/midterm_experiments.py --sample-frac 0.1
@@ -24,14 +25,17 @@ from sklearn.pipeline import make_pipeline  # noqa: E402
 from sklearn.preprocessing import StandardScaler  # noqa: E402
 
 from keepalive.clustering import assign_clusters, fit_clusters  # noqa: E402
-from keepalive.data import MINUTES_PER_DAY, build_daily_profiles, load_trace  # noqa: E402
+from keepalive.data import MINUTES_PER_DAY, Trace, build_daily_profiles, load_trace  # noqa: E402
 from keepalive.features import FEATURES  # noqa: E402
 from keepalive.policies import (ClassifierPolicy, FixedKeepAlive, HybridHistogram, Oracle,  # noqa: E402
-                                RegressorPolicy)
+                                QuantilePolicy, RegressorPolicy)
 from keepalive.simulator import Simulator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_TRAIN = 1_000_000
+VALIDATION_DAYS = 2  # the last training days, used to choose the pre-warm quantile pair
+QUANTILES = (0.05, 0.1, 0.25, 0.5, 0.9, 0.95, 0.99)
+PAIRS = [(lo, hi) for lo in (0.05, 0.1, 0.25, 0.5) for hi in (0.9, 0.95, 0.99)]
 
 
 def logreg():
@@ -41,6 +45,21 @@ def logreg():
 
 def gboost(seed):
     return HistGradientBoostingClassifier(min_samples_leaf=500, class_weight="balanced", random_state=seed)
+
+
+def quantile_models(seed):
+    # One model per quantile of log1p(next gap), shared by every pair that uses it so each is trained once
+    return {q: HistGradientBoostingRegressor(loss="quantile", quantile=q, learning_rate=0.05, max_iter=200,
+                                             min_samples_leaf=500, random_state=seed) for q in QUANTILES}
+
+
+def prewarm_policies(models, name=lambda lo, hi: f"pre-warm q{lo:g}-{hi:g}"):
+    return [QuantilePolicy(models[lo], models[hi], max_train_rows=MAX_TRAIN, name=name(lo, hi)) for lo, hi in PAIRS]
+
+
+def first_days(trace: Trace, n_days: int) -> Trace:
+    keep = trace.minute < n_days * MINUTES_PER_DAY
+    return Trace(trace.name, n_days, trace.funcs, trace.func[keep], trace.minute[keep], trace.count[keep])
 
 
 def main() -> None:
@@ -199,6 +218,31 @@ def main() -> None:
     for n, s in [("fixed", fixed), ("lr60", sweep_lr), ("gb60", sweep_gb)]:
         s.to_csv(out / f"sweep_{n}.csv")
 
+    # ---- Learned pre-warm: unload, reload at the low quantile of the predicted gap, keep until the high one ----
+    # The pair is chosen without the test days: fit on training days 0 to 6, score every pair on days 7 and 8, keep
+    # the pair with the fewest cold starts among those that waste no more memory than the fixed 10-minute policy (the
+    # proposal's goal), then refit on days 0 to 8 and score once on the test days.
+    val = Simulator(first_days(trace, train_days), train_frac=(train_days - VALIDATION_DAYS) / train_days)
+    val_table = val.run(prewarm_policies(quantile_models(args.seed))).table
+    val_table.insert(0, "pair", [f"{lo:g}-{hi:g}" for lo, hi in PAIRS])
+    val_table.to_csv(out / "prewarm_validation.csv")
+    ok = val_table[val_table["waste vs fixed 10 %"] <= 100]
+    pick = (ok if len(ok) else val_table).sort_values("cold %" if len(ok) else "waste vs fixed 10 %").index[0]
+    lo, hi = PAIRS[list(val_table.index).index(pick)]
+    summary["prewarm_choice"] = {"pair": [lo, hi], "validation_days": [train_days - VALIDATION_DAYS, train_days - 1],
+                                 "validation": val_table.loc[pick, ["cold %", "waste vs fixed 10 %"]].to_dict()}
+    log(f"pre-warm validation (days {train_days - VALIDATION_DAYS}-{train_days - 1}):\n"
+        f"{val_table[['pair', 'cold %', 'waste vs fixed 10 %']].round(2).to_string()}\nchosen: q{lo:g}-{hi:g}")
+    qm = quantile_models(args.seed)
+    sweep_pw = sim.run(prewarm_policies(qm)).table
+    sweep_pw.insert(0, "pair", [f"{a:g}-{b:g}" for a, b in PAIRS])
+    sweep_pw.to_csv(out / "sweep_prewarm.csv")
+    chosen = f"Learned pre-warm q{lo:g}-{hi:g} (chosen on validation days)"
+    pw = sim.run([QuantilePolicy(qm[lo], qm[hi], max_train_rows=MAX_TRAIN, name=chosen)], groups=groups)
+    res.table = pd.concat([res.table, pw.table])
+    res.table.to_csv(out / "policies.csv")
+    log("\n" + pw.table.round(2).to_string())
+
     x, y = "waste vs fixed 10 %", "cold %"
     fig, ax = plt.subplots(figsize=(7.5, 5))
     ax.plot(fixed[x], fixed[y], marker="o", ms=4, color="grey", label="Fixed keep-alive, 1 to 240 min")
@@ -208,9 +252,13 @@ def main() -> None:
                         color="grey")
     ax.plot(sweep_lr[x], sweep_lr[y], marker="s", ms=4, label="Logistic regression, threshold 0.1 to 0.9")
     ax.plot(sweep_gb[x], sweep_gb[y], marker="^", ms=5, label="Gradient boosting, threshold 0.05 to 0.9")
+    ax.scatter(sweep_pw[x], sweep_pw[y], marker="o", s=18, color="tab:green", alpha=0.6,
+               label="Learned pre-warm, 12 quantile pairs")
     t = res.table
     for name, mk in [("Hybrid histogram", "D"), ("Hybrid histogram + forecast", "P")]:
         ax.scatter(t.loc[name, x], t.loc[name, y], marker=mk, s=50, zorder=3, label=name)
+    ax.scatter(t.loc[chosen, x], t.loc[chosen, y], marker="*", s=160, color="tab:green", edgecolor="black", zorder=4,
+               label=f"Learned pre-warm q{lo:g}-{hi:g}, chosen on validation days")
     ax.set_yscale("log")
     ax.set_xlabel("wasted memory, % of the fixed 10-minute policy")
     ax.set_ylabel("cold starts, % of runs after an idle gap (log)")
