@@ -171,6 +171,5 @@ All results use a fixed 10% sample of Azure functions (7,301 functions). Models 
 
 | Name | Midterm Contributions |
 | ---- | --------------------- |
-| Arav Chadha, Noella Wang | |
-| Jerry Chen | Download and preprocessing scripts for both traces, trace loader, PCA/KMeans/GMM clustering, exploratory notebooks for Azure and Huawei |
+| Jerry Chen, Arav Chadha, Noella Wang | Download and preprocessing scripts for both traces, trace loader, PCA/KMeans/GMM clustering, exploratory notebooks for Azure and Huawei |
 | Harsh Gujarathi, Jigyasa Hasija | Trace-driven keep-alive simulator, non-ML baselines (fixed windows, hybrid histogram, oracle), model adapters, midterm experiments and report |
