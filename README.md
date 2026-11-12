@@ -4,6 +4,61 @@ CS 7641 (Fall 2026) project: learning keep-alive policies for serverless functio
 
 Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
 
+## Repository layout
+
+- `src/keepalive/`: the Python package.
+  - `data.py`: loads a preprocessed trace (Azure Functions 2019 or one region of Huawei Cloud 2025) from `data/processed/`, splits each function's activity into busy runs, and builds 24-hour invocation profiles.
+  - `clustering.py`: PCA on the 24-hour profiles, then KMeans and a Gaussian mixture, scored with silhouette and Davies-Bouldin.
+- `scripts/download_data.py`: step 1 of the data pipeline. It downloads the Azure trace and the needed Huawei folders into `data/raw/` (git-ignored) and drops nothing. `--dataset azure`, `huawei` or `both` (the default) picks the trace. It rewrites the Azure CSVs as Parquet in `data/raw/azure2019/`:
+  - `invocations.parquet`: one row per function and minute with at least one invocation (`func`, `minute` counted from the start of day 0, `count`), sorted by function then minute.
+  - `functions.parquet`: one row per function per day file it appears in (owner, app and function hashes, trigger, `func`, `day`).
+  - `function_durations.parquet` and `app_memory.parquet`: the duration and memory percentile files with a `day` column (memory covers days 0 to 11).
+  - It rewrites the Huawei CSVs as Parquet in `data/raw/huawei2025/<region>/`. The trace has five regions and 163 metrics per region: `--huawei-regions` takes any of `R1` to `R5` (default `R2`), and `--huawei-metrics` takes metric names or `all` (default `requests`, `runtimeCost_avg`, `num_cold_starts` and `totalCost_cold_start_avg`, the four that step 2 reads). A rerun fetches only the metrics that are missing.
+    - `functions.parquet`: one row per `funcID` (`func`, `funcID`). `func` numbers the region's `funcID`s from 0.
+    - `<metric>.parquet`, for example `requests.parquet`: one row per `funcID` and minute that has a value (`func`, `minute` counted from the start of day 0, `value`), sorted by `func` then minute. The source is 31 day files per metric with one column per `funcID`, mostly empty.
+    - `function_metadata.parquet`, in `R2/` only because Huawei published it for Region 2 alone: `funcID`, `cpu_request`, `runtime`, `triggerType-invocationType`.
+- `scripts/preprocess_data.py`: step 2 of the data pipeline. It reads `data/raw/`, keeps only what the experiments use, and writes `data/processed/azure2019/` and `data/processed/huawei2025/<region>/`. It takes the same `--dataset` and `--huawei-regions` arguments as step 1. Nothing else reads `data/raw/` except the notebooks. Both traces get the same two files:
+  - `functions.parquet`: one row per function.
+    - `func`: the function's number, counted from 0.
+    - `raw_id`: its id in the raw files (`HashFunction` for Azure, the `funcID` without its pool name for Huawei).
+    - `trigger`: one of seven groups shared by both traces (`http`, `timer`, `queue`, `event`, `storage`, `orchestration`, `others`).
+    - `mem_mb`: the memory charged while the function is kept loaded.
+  - `invocations.parquet`: one row per function and minute with at least one invocation (`func`, `minute` counted from the start of the trace, `count`), sorted by function then minute.
+  - What it does to the Azure trace:
+    - Collapses the one-row-per-day function table to one row per function. A function listed under two triggers on different days keeps the specific trigger it has on the most days instead of `others`.
+    - Reduces the app memory file to one number per function: the app's average allocated memory over all its 5-second samples, split evenly among the app's functions. A function whose app has no memory rows gets the median.
+    - Copies the invocation counts unchanged. They have no negative counts and no repeated rows.
+    - Writes a third file, `durations.parquet`, with one row per function and day: `func`, `day`, `count` (executions), and `avg_ms`, `min_ms`, `max_ms` (execution time in milliseconds). It drops a row when the function has no invocation records or when the average or minimum is negative, and it combines the few function-days that are listed twice. An average of 0 ms is kept, because raw values are whole milliseconds and 0 means under half a millisecond.
+    - Leaves out the duration and memory percentile columns, and the owner and app hashes.
+  - What it does to each region of the Huawei trace:
+    - Joins the `funcID`s of one function. A `funcID` is `functionName---userID---poolName`, and a function whose pod size changes during the month carries on under a new pool name, so the `funcID`s that share a name and user become one function. This joins 103 `funcID`s into 48 functions in Region 1, 45 into 20 in Region 2 and 15 into 6 in Region 4.
+    - Turns the request counts into whole numbers and adds them up in the few minutes where two pools of one function are both active. The raw counts have no zeros, negative or fractional values, or repeated rows.
+    - Reads the function's memory from the end of the pool name (`pool22-300-128` is 300 millicores and 128 MB). A function with several pools takes the pool it is active in for the most minutes.
+    - Maps each function's trigger onto the seven groups. A function that lists a timer among several triggers counts as `timer`: 94% of the functions that list both an API gateway and a timer trigger are invoked on a fixed period, against 15% of those that list the API gateway alone. Any other function takes its first listed trigger, and an unknown trigger becomes `others`. Only Region 2 has a trigger table, so every function of the other regions is `others`.
+    - Writes `durations.parquet`, with one row per function and day: `func`, `day`, `count` (requests) and `avg_ms` (execution time in milliseconds). It comes from `runtimeCost_avg`, the average time a function's requests spent in the runtime each minute, weighted by that minute's requests. A cell with no request count or a negative time is dropped. A region whose `runtimeCost_avg` has not been downloaded gets no `durations.parquet`.
+    - Writes `cold_starts.parquet`, with one row per function and minute that has a cold start: `func`, `minute`, `count` and `avg_seconds` (the average cold start time). A cell is kept when it has a positive count and a positive time, and the pools of one function are combined.
+    - Leaves out every other metric, and the `cpu_request` and `runtime` columns.
+- `notebooks/`: `azure_eda.ipynb` and `huawei_eda.ipynb`, the exploratory analysis of each trace; `notes_on_dataset.md`, what each column of the raw files means; and `README.md`, how to run the notebooks on a laptop or on PACE ICE.
+- `results/`: `azure_eda.pdf` and `huawei_eda.pdf`, the two notebooks with their outputs (the notebooks in git have their outputs cleared).
+- `homepage/`: the Jekyll project site (see below).
+- `pyproject.toml`, `uv.lock`: Python dependencies, managed with [uv](https://docs.astral.sh/uv/).
+- `pyrightconfig.json`: type-checker settings (`uv run --group dev pyright`).
+
+## Running the data pipeline
+
+    uv sync
+    uv run python scripts/download_data.py
+    uv run python scripts/preprocess_data.py
+
+The Huawei files come from Google Drive, which sometimes answers "quota exceeded"; the script stops with that message, and a rerun later resumes where it stopped.
+
+Both steps take `--dataset azure`, `huawei` or `both` (the default), so each one can run on a single trace. The Huawei trace has five regions, and both steps default to Region 2: they take `--huawei-regions` with one or more of `R1` to `R5`. For example, for Region 4 alone:
+
+    uv run python scripts/download_data.py --dataset huawei --huawei-regions R4
+    uv run python scripts/preprocess_data.py --dataset huawei --huawei-regions R4
+
+`notebooks/README.md` explains how to run the notebooks, on a laptop or on PACE ICE.
+
 ## Updating the site
 
 The site source is in `homepage/`. GitHub Pages builds from the `gh-pages` branch, which holds a copy of that folder as its root.
