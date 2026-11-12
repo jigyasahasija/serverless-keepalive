@@ -169,7 +169,10 @@ All results use a fixed 10% sample of Azure functions (7,301 functions). Models 
 
 ## Contribution Table
 
-| Name | Midterm Contributions |
-| ---- | --------------------- |
-| Jerry Chen, Arav Chadha, Noella Wang | Download and preprocessing scripts for both traces, trace loader, PCA/KMeans/GMM clustering, exploratory notebooks for Azure and Huawei |
-| Harsh Gujarathi, Jigyasa Hasija | Trace-driven keep-alive simulator, non-ML baselines (fixed windows, hybrid histogram, oracle), model adapters, midterm experiments and report |
+| Name            | Midterm Contributions |
+| --------------- | --------------------- |
+| Arav Chadha     | Exploratory analysis notebooks for Azure and Huawei (execution time, daily load, triggers, idle gaps), Introduction and Datasets sections |
+| Jigyasa Hasija  | Supervised models (logistic regression, gradient boosting classifier and idle-time regressor), classifier metrics and precision-recall analysis |
+| Noella Wang     | PCA, KMeans and Gaussian mixture clustering of 24-hour profiles, cluster metrics and figure, clustering analysis |
+| Jerry Chen      | Download and preprocessing scripts for both traces, trace loader, dataset column notes, Data preprocessing section |
+| Harsh Gujarathi | Trace-driven keep-alive simulator, non-ML baselines (fixed windows, hybrid histogram, oracle), model-to-policy adapters, policy comparison, GitHub Pages site |
