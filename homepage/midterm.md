@@ -70,6 +70,16 @@ The simulator replays the test days one decision at a time. The next run starts 
 - **Prediction metrics:** F1 and PR-AUC for the classifiers, MAE on `log1p` idle time for the regressor.
 - **Clustering metrics:** silhouette score and Davies-Bouldin index.
 
+### Changes since the proposal
+
+- **One decision per idle gap.** The proposal left open when a prediction is made. We make one at the end of each run, because that is when a platform decides whether to unload a function. It also gives exactly one label per idle gap.
+- **One chronological split instead of `TimeSeriesSplit` folds.** A deployed policy is trained on the past and then used on the days after it, and the simulator scores whole test days, so we hold out days 9 to 13 as a single test period. Folds inside days 0 to 8 will come back for tuning thresholds and hyperparameters.
+- **Cluster instead of trigger as the categorical feature.** The EDA found that trigger groups and clusters are nearly unrelated, and that idle times depend on the cluster. The one-hot cluster went in first; trigger and runtime one-hots are still planned.
+- **Classifier metrics on the rare class.** Most gaps are short (88.5% within 10 minutes), so F1 and PR-AUC on "back within k" are near 1 for any model. We score the long-gap class instead, which is the one that turns into cold starts.
+- **Hybrid histogram per function, without ARIMA.** We apply the policy per function rather than per application, to match our decisions. Its ARIMA step for out-of-range gaps is replaced by the median of the last 10 gaps, a simpler stand-in we report as a separate variant.
+- **An idle-time regressor and an oracle added now.** The regressor was planned for after the midterm. It was cheap to add, and it shows what a single-number prediction gives as a policy. The oracle knows each gap in advance and bounds what any keep-alive-only policy can reach.
+- **Huawei results moved to the final report.** The Huawei trace is downloaded and preprocessed, and the simulator already reads its recorded cold starts. Model results on it, and the Azure-to-Huawei transfer test, come after the midterm.
+
 ## 4. Results and Discussion
 
 All results use a fixed 10% sample of Azure functions (7,301 functions). Models train on 3.0 million decisions from days 0 to 8 and are scored on 1.68 million decisions from days 9 to 13.
