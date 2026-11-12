@@ -3,7 +3,7 @@ layout: report
 title: Midterm Checkpoint
 order: 2
 due: 2026-11-13
-status: draft   # upcoming | draft | final
+status: final   # upcoming | draft | final
 summary: First implemented preprocessing and models, with initial results and next steps.
 math: true
 ---
