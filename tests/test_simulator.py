@@ -15,7 +15,7 @@ def make_trace(minutes_by_func: list[list[int]], n_days: int = 2, mem_mb: float 
     func = np.concatenate([np.full(len(m), i) for i, m in enumerate(minutes_by_func)]).astype(np.int32)
     minute = np.concatenate([np.asarray(m) for m in minutes_by_func]).astype(np.int32)
     funcs = pd.DataFrame({"raw_id": [f"f{i}" for i in range(len(minutes_by_func))], "trigger": "timer",
-                          "mem_mb": mem_mb})
+                          "mem_mb": mem_mb, "source_func": np.arange(len(minutes_by_func), dtype=np.int32)})
     return Trace("test", n_days, funcs, func, minute, np.ones(len(func), np.int64))
 
 
@@ -108,7 +108,8 @@ def test_classifier_policy_trains_on_the_training_rows():
     # Function 0 comes back in 4 minutes, function 1 after 6 hours
     sim = Simulator(make_trace([every(5), every(360)]), train_frac=0.5)
     # A tree, because the rare function has only a handful of training rows (boosting's default leaves need 20)
-    out = sim.run([ClassifierPolicy(DecisionTreeClassifier(), k=10, name="tree")]).outcomes["tree"]
+    # Only the last gap, so the tree's answer does not depend on how it breaks ties between features
+    out = sim.run([ClassifierPolicy(DecisionTreeClassifier(random_state=0), k=10, features=["lag1"], name="tree")]).outcomes["tree"]
     # the frequent function is kept 10 minutes, the rare one is unloaded at once
     assert out.loc[out.func == 0, "keep_until"].eq(10).all()
     assert out.loc[out.func == 1, "keep_until"].eq(0).all()
@@ -141,3 +142,58 @@ def test_bad_windows_are_rejected():
         sim.run([FunctionPolicy("short", lambda x: np.zeros(3))])
     with pytest.raises(ValueError, match="NaN"):
         sim.run([FunctionPolicy("nan", lambda x: np.full(len(x), np.nan))])
+
+
+# --- Huawei's recorded cold starts, clusters, transfer ---------------------------------------------------------
+
+def test_recorded_cold_starts_line_up_with_decisions(tmp_path):
+    from keepalive.coldstarts import cold_cost_seconds, load_cold_starts, recorded_policy_row
+    trace = make_trace([every(5), every(30)])
+    # The sample kept source functions 7 and 9 of the full trace; cold_starts.parquet uses those numbers
+    trace.funcs["source_func"] = [7, 9]
+    sim = Simulator(trace, train_frac=0.5)
+    test = sim.test[sim.test["idle"].notna()]
+    starts = (test["end"] + test["idle"] + 1).astype(int)
+    rare = test["func"].to_numpy() == 1
+    # Log every next run of function 1 as cold, one minute late, plus a function outside the sample
+    pd.DataFrame({"func": np.r_[np.full(rare.sum(), 9), 3], "minute": np.r_[starts[rare] + 1, 0],
+                  "count": 1, "avg_seconds": np.r_[np.full(rare.sum(), 4.0), 99.0]}
+                 ).to_parquet(tmp_path / "cold_starts.parquet")
+    cold = load_cold_starts(tmp_path, trace)
+    assert set(cold["func"]) == {1}
+    cost = cold_cost_seconds(cold, 2)
+    assert cost.tolist() == [4.0, 4.0]  # function 0 has none and gets the median
+    row = recorded_policy_row(sim, cold, groups=np.array(["frequent", "rare"]))
+    assert row.loc["Recorded by Huawei", "cold % | rare"] == 100
+    assert row.loc["Recorded by Huawei", "cold % | frequent"] == 0
+    assert row.loc["Recorded by Huawei", "cold starts"] == rare.sum()
+
+
+def test_cold_cost_weights_cold_starts():
+    sim = Simulator(make_trace([every(5), every(30)]), train_frac=0.5, cold_cost_s=np.array([1.0, 10.0]))
+    t = sim.run([FixedKeepAlive(10)]).table
+    # only function 1 (every 30 minutes) is ever cold under fixed 10
+    assert t.loc["Fixed 10 min", "cold-start seconds"] == pytest.approx(10 * t.loc["Fixed 10 min", "cold starts"])
+
+
+def test_cluster_groups_split_rare_from_busy():
+    busy = [every(1, offset=0)] * 3 + [every(2, offset=1)] * 3
+    rare = [every(240, offset=o) for o in range(3, 30, 3)] + [every(720, offset=o) for o in range(5, 50, 5)]
+    sim = Simulator(make_trace(busy + rare), train_frac=0.5)
+    labels = sim.cluster_groups()
+    assert len(labels) == len(busy) + len(rare)
+    assert labels.iloc[len(busy):].eq("cluster 1").all()  # cluster 1 is the least invoked
+    assert not labels.iloc[:len(busy)].eq("cluster 1").any()
+
+
+def test_a_model_trained_on_one_trace_runs_on_another():
+    source = Simulator(make_trace([every(5), every(360)]), train_frac=0.5)
+    target = Simulator(make_trace([every(7), every(500), every(3)]), train_frac=0.5)
+    policy = ClassifierPolicy(DecisionTreeClassifier(random_state=0), k=10, features=["lag1"], name="trained on source")
+    source.run([policy])  # trains the model on the source's training days
+    fitted_on = policy.model.tree_.node_count
+    out = target.run([policy]).outcomes["trained on source"]  # the fitted model is used unchanged
+    assert policy.model.tree_.node_count == fitted_on
+    # What it learned carries over: keep the frequent functions 10 minutes, unload the rare one at once
+    assert out.loc[out.func != 1, "keep_until"].eq(10).all()
+    assert out.loc[out.func == 1, "keep_until"].eq(0).all()

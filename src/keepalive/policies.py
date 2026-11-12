@@ -155,6 +155,12 @@ def _is_fitted(model) -> bool:
         return False
 
 
+def _matrix(df: pd.DataFrame, features: list[str]) -> np.ndarray:
+    # pandas 3 returns read-only arrays, which some scikit-learn models (e.g. decision trees) reject; copy to a
+    # writable one. Models therefore see plain arrays, in the column order of `features`.
+    return np.array(df[features].to_numpy(), copy=True)
+
+
 def _subsample(train: pd.DataFrame, max_rows: int | None, seed: int) -> pd.DataFrame:
     if max_rows is None or len(train) <= max_rows:
         return train
@@ -176,10 +182,10 @@ class ModelPolicy(Policy):
     def fit(self, train: pd.DataFrame) -> None:
         if not _is_fitted(self.model):
             t = _subsample(train, self.max_train_rows, self.seed)
-            self.model.fit(t[self.features], self.target(t))
+            self.model.fit(_matrix(t, self.features), self.target(t))
 
-    def X(self, ctx: Context) -> pd.DataFrame:
-        return ctx.inputs[self.features]
+    def X(self, ctx: Context) -> np.ndarray:
+        return _matrix(ctx.inputs, self.features)
 
 
 class ClassifierPolicy(ModelPolicy):

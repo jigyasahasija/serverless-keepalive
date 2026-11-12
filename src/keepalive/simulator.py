@@ -205,6 +205,21 @@ class Simulator:
                          ["not seen in training", "<= 1 per hour", "1 per hour to 1 per minute"], "> 1 per minute")
         return pd.Series(tier, name="tier")
 
+    def cluster_groups(self, seed: int = 0) -> pd.Series:
+        """Per function: its workload cluster from `clustering.fit_clusters`, fitted on the training days only so the
+        labels say nothing about the test days. Clusters are numbered from the least to the most invoked, as in the
+        EDA notebooks ("cluster 1" is the rarely invoked one). Index is func."""
+        from keepalive.clustering import assign_clusters, fit_clusters
+        from keepalive.data import build_daily_profiles
+
+        profiles = build_daily_profiles(self.trace, self.test_start // MINUTES_PER_DAY)
+        model = fit_clusters(profiles, seed)
+        labels = assign_clusters(model, profiles)
+        volume = pd.Series(profiles.sum(1)).groupby(labels).mean().drop(-1, errors="ignore")
+        rank = {c: f"cluster {i + 1}" for i, c in enumerate(volume.sort_values().index)}
+        rank[-1] = "not seen in training"
+        return pd.Series([rank[c] for c in labels], name="cluster")
+
     def windows_for(self, policy: Policy, rows: np.ndarray | None = None) -> Windows:
         """Fit the policy on the training rows and return its windows for `rows` (default: the test rows)."""
         rows = self.test_rows if rows is None else rows

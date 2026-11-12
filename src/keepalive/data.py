@@ -34,7 +34,9 @@ def load_trace(trace_dir: Path, name: str, n_days: int, sample_frac: float) -> T
     minute = invocations["minute"].to_numpy(np.int32)
     # pyarrow does not promise the file's row order after a filter, and build_runs needs function-then-minute order
     order = np.lexsort((minute, func))
+    # source_func is the function's number in the Parquet files, for joining other per-function files (e.g. cold_starts.parquet)
     funcs = functions.loc[keep, ["raw_id", "trigger", "mem_mb"]].reset_index(drop=True)
+    funcs["source_func"] = np.flatnonzero(keep).astype(np.int32)
     return Trace(name, n_days, funcs, func[order], minute[order], invocations["count"].to_numpy(np.int64)[order])
 
 

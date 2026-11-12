@@ -12,6 +12,7 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
   - `simulator.py`: the trace-driven keep-alive simulator. It replays a trace one decision (end of a run) at a time and scores a policy by cold starts and wasted memory. `docs/simulator.md` explains how to plug in a model.
   - `policies.py`: the baselines (fixed windows, the hybrid histogram policy, an oracle) and adapters that turn a scikit-learn model into a policy.
   - `features.py`: the default model inputs for each decision, built only from the function's past.
+  - `coldstarts.py`: Huawei's recorded cold starts, to compare the simulator with what the platform did and to weight cold starts by their time.
 - `scripts/download_data.py`: step 1 of the data pipeline. It downloads the Azure trace and the needed Huawei folders into `data/raw/` (git-ignored) and drops nothing. `--dataset azure`, `huawei` or `both` (the default) picks the trace. It rewrites the Azure CSVs as Parquet in `data/raw/azure2019/`:
   - `invocations.parquet`: one row per function and minute with at least one invocation (`func`, `minute` counted from the start of day 0, `count`), sorted by function then minute.
   - `functions.parquet`: one row per function per day file it appears in (owner, app and function hashes, trigger, `func`, `day`).
@@ -42,9 +43,10 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
     - Writes `cold_starts.parquet`, with one row per function and minute that has a cold start: `func`, `minute`, `count` and `avg_seconds` (the average cold start time). A cell is kept when it has a positive count and a positive time, and the pools of one function are combined.
     - Leaves out every other metric, and the `cpu_request` and `runtime` columns.
 - `scripts/simulate.py`: runs the simulator with the baselines on one processed trace and writes a table and a trade-off figure to `results/` (`uv run python scripts/simulate.py --sample-frac 0.1`).
+- `scripts/midterm_experiments.py`: every number and figure in the midterm report. On a 10% sample of Azure it fits the clusters, trains logistic regression and gradient boosting ("invoked again within k minutes") and an idle-time regressor, and runs them as policies in the simulator next to the baselines. It writes tables to `results/midterm/` and figures to `homepage/assets/images/midterm/` (`uv run python scripts/midterm_experiments.py --sample-frac 0.1`, about 10 minutes).
 - `tests/`: unit tests (`uv run --with pytest pytest`).
-- `notebooks/`: `azure_eda.ipynb` and `huawei_eda.ipynb`, the exploratory analysis of each trace; `notes_on_dataset.md`, what each column of the raw files means; and `README.md`, how to run the notebooks on a laptop or on PACE ICE.
-- `results/`: `azure_eda.pdf` and `huawei_eda.pdf`, the two notebooks with their outputs (the notebooks in git have their outputs cleared).
+- `notebooks/`: `azure_eda.ipynb` and `huawei_eda.ipynb`, the exploratory analysis of each trace; `simulator_example.ipynb`, a worked example of the simulator from baselines to a model and Azure-to-Huawei transfer; `notes_on_dataset.md`, what each column of the raw files means; and `README.md`, how to run the notebooks on a laptop or on PACE ICE.
+- `results/`: `azure_eda.pdf` and `huawei_eda.pdf`, the two notebooks with their outputs (the notebooks in git have their outputs cleared); `simulation_*.csv` and `.png`, from `scripts/simulate.py`; and `midterm/`, from `scripts/midterm_experiments.py`.
 - `homepage/`: the Jekyll project site (see below).
 - `pyproject.toml`, `uv.lock`: Python dependencies, managed with [uv](https://docs.astral.sh/uv/).
 - `docs/simulator.md`: how the simulator works, how to plug in a model, and what each metric means.
