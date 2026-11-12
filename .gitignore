@@ -6,3 +6,10 @@ __pycache__/
 slurm-*.out
 homepage/_site/
 homepage/.jekyll-cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# Jekyll site (homepage/)
+homepage/.bundle/
+homepage/vendor/
+homepage/Gemfile.lock
