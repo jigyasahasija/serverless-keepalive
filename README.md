@@ -7,6 +7,7 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
 ## Repository layout
 
 - `src/keepalive/`: the Python package.
+  - `__init__.py`: empty; marks the folder as a package.
   - `data.py`: loads a preprocessed trace (Azure Functions 2019 or one region of Huawei Cloud 2025) from `data/processed/`, splits each function's activity into busy runs, and builds 24-hour invocation profiles.
   - `clustering.py`: PCA on the 24-hour profiles, then KMeans and a Gaussian mixture, scored with silhouette and Davies-Bouldin.
   - `simulator.py`: the trace-driven keep-alive simulator. It replays a trace one decision (end of a run) at a time and scores a policy by cold starts and wasted memory. `docs/simulator.md` explains how to plug in a model.
@@ -43,11 +44,30 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
     - Writes `cold_starts.parquet`, with one row per function and minute that has a cold start: `func`, `minute`, `count` and `avg_seconds` (the average cold start time). A cell is kept when it has a positive count and a positive time, and the pools of one function are combined.
     - Leaves out every other metric, and the `cpu_request` and `runtime` columns.
 - `scripts/simulate.py`: runs the simulator with the baselines on one processed trace and writes a table and a trade-off figure to `results/` (`uv run python scripts/simulate.py --sample-frac 0.1`).
-- `scripts/midterm_experiments.py`: every number and figure in the midterm report. On a 10% sample of Azure it fits the clusters, trains logistic regression and gradient boosting ("invoked again within k minutes") and an idle-time regressor, and runs them as policies in the simulator next to the baselines. It writes tables to `results/midterm/` and figures to `homepage/assets/images/midterm/` (`uv run python scripts/midterm_experiments.py --sample-frac 0.1`, about 10 minutes).
+- `scripts/midterm_experiments.py`: every number and figure in the midterm report. On a 10% sample of Azure it fits the clusters, trains logistic regression and gradient boosting ("invoked again within k minutes") and an idle-time regressor, and runs them as policies in the simulator next to the baselines. It also trains quantile models of the next gap for the learned pre-warm policy, choosing the quantile pair on the last two training days. It writes tables to `results/midterm/` and figures to `homepage/assets/images/midterm/` (`uv run python scripts/midterm_experiments.py --sample-frac 0.1`, about 7 minutes).
 - `tests/`: unit tests (`uv run --with pytest pytest`).
+  - `test_simulator.py`: checks the simulator's warm/cold and waste counting, that features use only each function's past, the baselines, the model adapters, the Huawei cold-start join and the cluster groups.
 - `notebooks/`: `azure_eda.ipynb` and `huawei_eda.ipynb`, the exploratory analysis of each trace; `simulator_example.ipynb`, a worked example of the simulator from baselines to a model and Azure-to-Huawei transfer; `notes_on_dataset.md`, what each column of the raw files means; and `README.md`, how to run the notebooks on a laptop or on PACE ICE.
 - `results/`: `azure_eda.pdf` and `huawei_eda.pdf`, the two notebooks with their outputs (the notebooks in git have their outputs cleared); `simulation_*.csv` and `.png`, from `scripts/simulate.py`; and `midterm/`, from `scripts/midterm_experiments.py`.
+  - `midterm/`: the tables behind the midterm report, written by `scripts/midterm_experiments.py`:
+    - `summary.json`: sample size, train/test decision counts, clustering metrics, classifier and regressor scores.
+    - `clusters.csv`: per cluster, the number of functions, mean invocations per day and trigger mix (%).
+    - `classifiers.csv`: F1, PR-AUC and ROC-AUC of each classifier for k = 10 and 60, scored on the long-gap class.
+    - `policies.csv`: every policy's simulator results (cold %, wasted memory, cold % per frequency tier).
+    - `sweep_fixed.csv`, `sweep_lr60.csv`, `sweep_gb60.csv`: the trade-off curves of Figure 3 (fixed window, and the probability threshold of each classifier).
+    - `prewarm_validation.csv`: the 12 quantile pairs of the learned pre-warm policy on the validation days (fitted on days 0 to 6, scored on days 7 and 8), from which the report's pair is chosen.
+    - `sweep_prewarm.csv`: the same 12 pairs refitted on days 0 to 8 and scored on the test days (the green dots of Figure 3).
 - `homepage/`: the Jekyll project site (see below).
+  - `index.md`, `proposal.md`, `midterm.md`, `final.md`: the overview page and the three reports.
+  - `_config.yml`, `Gemfile`: site settings and the Ruby gems that build it.
+  - `_layouts/`: page templates (`default.html`, `home.html` for the overview, `report.html` for the reports).
+  - `_includes/`: `figure.html` (an image with a caption) and `gantt.html` (draws the Gantt chart).
+  - `_data/`: `gantt.yml`, the Gantt chart's tasks, owners and dates; `team.yml`, the optional team list.
+  - `assets/`: `css/style.css`, `js/toc.js` (the reports' table of contents) and `images/` (`midterm/` holds the midterm report's figures).
+- `publish.sh`: publishes `homepage/` to the `gh-pages` branch (see below).
+- `.github/workflows/publish-site.yml`: the same publish step as a manually started Actions job.
+- `.gitignore`: keeps `data/`, virtual environments, caches and the built site out of git.
+- `data/` (git-ignored, created by the pipeline): `raw/` from step 1 and `processed/` from step 2.
 - `pyproject.toml`, `uv.lock`: Python dependencies, managed with [uv](https://docs.astral.sh/uv/).
 - `docs/simulator.md`: how the simulator works, how to plug in a model, and what each metric means.
 - `pyrightconfig.json`: type-checker settings (`uv run --group dev pyright`).
