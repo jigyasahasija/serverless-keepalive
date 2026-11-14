@@ -1,0 +1,152 @@
+{
+  "sample_frac": 0.1,
+  "n_functions": 7301,
+  "train_days": 9,
+  "n_train_decisions": 3015019,
+  "n_test_decisions": 1679073,
+  "clustering": {
+    "n_functions_clustered": 6710,
+    "pca_explained_variance": 0.9492235857886137,
+    "silhouette_by_k": {
+      "3": 0.8599591445933954,
+      "4": 0.8075290024913541,
+      "5": 0.8018744253308353,
+      "6": 0.6951501583721652,
+      "7": 0.6944383652809023,
+      "8": 0.7019052774391307
+    },
+    "k": 3,
+    "kmeans": {
+      "silhouette": 0.8599591445933954,
+      "davies_bouldin": 0.6592131379912899
+    },
+    "gmm": {
+      "silhouette": 0.33069776142692764,
+      "davies_bouldin": 2.6793232030917253
+    }
+  },
+  "clusters": [
+    {
+      "cluster": "cluster 1",
+      "functions": 6357,
+      "mean invocations/day": 416.70001220703125,
+      "event": 1.8,
+      "http": 42.1,
+      "orchestration": 8.0,
+      "others": 2.4,
+      "queue": 14.1,
+      "storage": 2.0,
+      "timer": 29.5
+    },
+    {
+      "cluster": "cluster 2",
+      "functions": 266,
+      "mean invocations/day": 18033.400390625,
+      "event": 10.2,
+      "http": 25.6,
+      "orchestration": 4.9,
+      "others": 1.9,
+      "queue": 30.5,
+      "storage": 5.6,
+      "timer": 21.4
+    },
+    {
+      "cluster": "cluster 3",
+      "functions": 87,
+      "mean invocations/day": 560216.1875,
+      "event": 21.8,
+      "http": 32.2,
+      "orchestration": 5.7,
+      "others": 1.1,
+      "queue": 26.4,
+      "storage": 3.4,
+      "timer": 9.2
+    }
+  ],
+  "train_positive_rate_k10": 0.8821612732788748,
+  "train_positive_rate_k60": 0.9827785496542476,
+  "classifiers": [
+    {
+      "k (min)": 10,
+      "model": "Logistic regression",
+      "long-gap rate (test) %": 11.460594383193566,
+      "F1 (long gap)": 0.8143829183325257,
+      "PR-AUC (long gap)": 0.8770726407190323,
+      "ROC-AUC": 0.9870081210714742
+    },
+    {
+      "k (min)": 10,
+      "model": "Gradient boosting",
+      "long-gap rate (test) %": 11.460594383193566,
+      "F1 (long gap)": 0.7974785639114608,
+      "PR-AUC (long gap)": 0.9446822468337819,
+      "ROC-AUC": 0.9911247966058457
+    },
+    {
+      "k (min)": 10,
+      "model": "Gradient boosting + cluster",
+      "long-gap rate (test) %": 11.460594383193566,
+      "F1 (long gap)": 0.797045122879173,
+      "PR-AUC (long gap)": 0.9446353326211969,
+      "ROC-AUC": 0.9911160258606591
+    },
+    {
+      "k (min)": 10,
+      "model": "Last gap > k (no learning)",
+      "long-gap rate (test) %": 11.460594383193566,
+      "F1 (long gap)": 0.7899003145945863,
+      "PR-AUC (long gap)": NaN,
+      "ROC-AUC": NaN
+    },
+    {
+      "k (min)": 60,
+      "model": "Logistic regression",
+      "long-gap rate (test) %": 1.5653238221822736,
+      "F1 (long gap)": 0.3223742716449211,
+      "PR-AUC (long gap)": 0.3826235578562541,
+      "ROC-AUC": 0.9802369847346636
+    },
+    {
+      "k (min)": 60,
+      "model": "Gradient boosting",
+      "long-gap rate (test) %": 1.5653238221822736,
+      "F1 (long gap)": 0.47040868238087163,
+      "PR-AUC (long gap)": 0.6549709021202237,
+      "ROC-AUC": 0.9860590028061214
+    },
+    {
+      "k (min)": 60,
+      "model": "Gradient boosting + cluster",
+      "long-gap rate (test) %": 1.5653238221822736,
+      "F1 (long gap)": 0.4827624370538432,
+      "PR-AUC (long gap)": 0.6521558939859186,
+      "ROC-AUC": 0.986038180663951
+    },
+    {
+      "k (min)": 60,
+      "model": "Last gap > k (no learning)",
+      "long-gap rate (test) %": 1.5653238221822736,
+      "F1 (long gap)": 0.5373295581551301,
+      "PR-AUC (long gap)": NaN,
+      "ROC-AUC": NaN
+    }
+  ],
+  "regressor": {
+    "MAE log1p idle (gradient boosting)": 0.15971747847215914,
+    "MAE log1p idle (last gap)": 0.2015893098166512
+  },
+  "prewarm_choice": {
+    "pair": [
+      0.5,
+      0.99
+    ],
+    "validation_days": [
+      7,
+      8
+    ],
+    "validation": {
+      "cold %": 11.905252980043327,
+      "waste vs fixed 10 %": 89.8714416345557
+    }
+  }
+}
