@@ -23,7 +23,7 @@ The test uses the same 3,000 test decisions from 10% of Azure for every model. T
     ssh pace
     cd ~/projects/CS7641-Group-23 && git fetch && git switch next-steps && git pull
     sinfo -o "%P %G %l" | grep -i gpu          # GPU partitions and types you can use
-    salloc -p coc-gpu -q coc-ice --gres=gpu:H100:1 -c 8 --mem=32G -t 1:00:00
+    salloc -p coc-gpu -q coc-ice --gres=gpu:l40s:1 -c 8 --mem=32G -t 1:00:00
     # on the GPU node:
     mkdir -p ~/scratch/vllm-d3 && cd ~/scratch/vllm-d3
     uv venv --python 3.12 --seed && source .venv/bin/activate

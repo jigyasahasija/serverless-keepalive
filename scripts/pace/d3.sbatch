@@ -6,11 +6,11 @@
 #   MODELS="vllm-sr/d3-flash" sbatch scripts/pace/d3.sbatch
 #
 # Check which GPU partitions and types your account can use with:  sinfo -o "%P %G %l" | grep -i gpu
-# and change the three #SBATCH lines below to match (an H100 or A100 runs every size up to Flash).
+# and change the three #SBATCH lines below to match (an L40S, A100 or A40 runs every size up to Flash).
 #SBATCH --job-name=d3-score
 #SBATCH --partition=coc-gpu
 #SBATCH --qos=coc-ice
-#SBATCH --gres=gpu:H100:1
+#SBATCH --gres=gpu:l40s:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 #SBATCH --time=02:00:00
