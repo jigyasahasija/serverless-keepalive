@@ -69,6 +69,7 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
     - `*_reference.csv`: fixed windows, the hybrid histogram and the per-tier variant on the test days, with cold % per frequency tier.
     - `*_tradeoff.png`: every variant's pairs against the fixed-window curve and the hybrid histogram.
     - `summary.json`: the chosen variant and per-tier pairs for each trace.
+  - `decision_models/`: written by `scripts/decision_models/analyze.py`: D3 against gradient boosting on 3,000 Azure test decisions (`azure_prediction.csv`, `azure_bands.csv`, `azure_cascade.csv`, `azure_stacking.csv`, `azure_prewarm.csv`).
 - `homepage/`: the Jekyll project site (see below).
   - `index.md`, `proposal.md`, `midterm.md`, `final.md`: the overview page and the three reports.
   - `_config.yml`, `Gemfile`: site settings and the Ruby gems that build it.

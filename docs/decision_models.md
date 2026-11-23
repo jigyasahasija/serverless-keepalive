@@ -51,8 +51,27 @@ If `sinfo` shows other partition or GPU names, change the `#SBATCH` lines at the
 - **Cascade table:** if D3's PR-AUC with D3 deciding inside the unsure band is not above gradient boosting alone, D3 does not help as a second opinion. The `bands` table shows where each model orders gaps better. Laya, an earlier decision model we tested, lost in every band.
 - **Pre-warm table:** compare `d3-* distribution` rows with `gradient boosting quantiles` rows at similar waste. Lower cold % at equal waste is better.
 
-## Unknowns
+## Result (Azure, 3,000 decisions, PACE ICE L40S, 2026-11-23)
 
-- The D3 response format comes from the vLLM docs, not from a run. `score_d3.py` therefore saves each raw answer next to the parsed probabilities. If the parsed columns come back empty, the raw answers show the actual field names.
-- The vLLM docs list no NVIDIA throughput numbers. An RTX 3090 answered one D3 Mini text question in about 90 ms, so 3,000 decisions should take minutes per model, not hours.
+D3 Edge, Lite and Mini were asked as released, with no training on our data. All three answered every request; Mini ran at 43 decisions per second. Tables are in `results/decision_models/`.
+
+| Model | PR-AUC "longer than 10 min" | ROC-AUC |
+|---|---|---|
+| Gradient boosting (trained on our decisions) | **0.948** | **0.991** |
+| D3 Mini (4B), as released | 0.930 | 0.988 |
+| D3 Lite (0.8B), as released | 0.913 | 0.973 |
+| D3 Edge (0.6B), as released | 0.710 | 0.966 |
+
+- **D3 Mini comes close to gradient boosting with no training at all.** It reaches 0.930 against 0.948. Laya reached 0.69 on the earlier prototype's sample.
+- **It adds nothing to gradient boosting.**
+  - Cascade: inside gradient boosting's unsure bands, gradient boosting still orders gaps better, and letting D3 decide there lowers PR-AUC to 0.930–0.948.
+  - Stacking: combining both models' log-odds gives 0.947 against 0.948, with a 95% bootstrap interval for the change of −0.001 to 0.000.
+- **Its gap distribution makes worse pre-warm windows** than the weighted quantile models at similar memory. For example, Mini q0.25–0.95 gets 9.3% cold at 125% waste, where gradient boosting q0.05–0.99 gets 1.4% at 125%.
+
+The two models make the same mistakes, so for this task a general decision model doesn't replace or improve a tabular model trained on the trace. Untested: D3 Flash and 27B, and fine-tuning, which D3's docs don't cover.
+
+## Notes
+
+- The response format matched the vLLM docs on vLLM 0.34.0rc1 nightly (`noul` and `probabilities` for yes/no; `probabilities` per option for choice). `score_d3.py` still saves each raw answer.
+- Throughput on one L40S: Lite answered 209 decisions per second and Mini 43. The whole job, including each model's first start, took 13 minutes.
 - Fine-tuning D3 is not documented.

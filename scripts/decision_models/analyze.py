@@ -3,7 +3,9 @@
 #   1. Prediction: weighted PR-AUC and ROC-AUC of "gap longer than 10 minutes".
 #   2. Cascade (go/no-go): within each band of gradient boosting's confidence, which model orders the gaps better,
 #      and the PR-AUC of letting D3 decide inside gradient boosting's unsure band.
-#   3. Pre-warm from D3's distribution over the next gap (the "next_gap" choice question), against the per-function
+#   3. Stacking: a logistic regression on both models' log-odds, cross-validated on the sample, against gradient
+#      boosting alone through the same cross-validation.
+#   4. Pre-warm from D3's distribution over the next gap (the "next_gap" choice question), against the per-function
 #      weighted quantile models, scored with the simulator's window rule on the same decisions.
 #
 #   uv run python scripts/decision_models/analyze.py      # reads data/decision_models/azure_d3*.jsonl
@@ -12,7 +14,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.model_selection import StratifiedKFold
 
 from keepalive.simulator import Windows, simulate
 
@@ -31,6 +35,19 @@ def metrics(y, p, w, m=None):
     if m.sum() < 10 or y[m].min() == y[m].max():
         return np.nan, np.nan
     return average_precision_score(y[m], p[m], sample_weight=w[m]), roc_auc_score(y[m], p[m], sample_weight=w[m])
+
+
+def logit(p: np.ndarray) -> np.ndarray:
+    p = np.clip(p, 1e-6, 1 - 1e-6)
+    return np.log(p / (1 - p))
+
+
+def cv_scores(X: np.ndarray, y: np.ndarray, w: np.ndarray, seed: int = 0) -> np.ndarray:
+    """Out-of-fold probabilities of a weighted logistic regression on X, from 5 stratified folds."""
+    out = np.zeros(len(y))
+    for tr, te in StratifiedKFold(5, shuffle=True, random_state=seed).split(X, y):
+        out[te] = LogisticRegression().fit(X[tr], y[tr], sample_weight=w[tr]).predict_proba(X[te])[:, 1]
+    return out
 
 
 def window_from(lo_min: np.ndarray, hi_min: np.ndarray) -> Windows:
@@ -91,7 +108,20 @@ def main() -> None:
             c[mid] = lo + (hi - lo) * pd.Series(p[mid]).rank(pct=True).to_numpy()
             cascade.append({"unsure band": f"{lo:g}-{hi:g}", "decision model": n, "PR-AUC": metrics(y, c, w)[0],
                             "gradient boosting alone": pred.loc["gradient boosting", "PR-AUC"]})
-    # 3. Pre-warm windows on the same decisions
+    # 3. Stacking, with a bootstrap interval for the change in PR-AUC against gradient boosting alone
+    base = cv_scores(logit(gb)[:, None], y, w)
+    rng = np.random.default_rng(0)
+    boots = [rng.integers(0, len(y), len(y)) for _ in range(500)]
+    stack = [{"inputs": "gradient boosting alone", "PR-AUC": average_precision_score(y, base, sample_weight=w)}]
+    for n, p in probs.items():
+        if n == "gradient boosting":
+            continue
+        both = cv_scores(np.c_[logit(gb), logit(p)], y, w)
+        diff = [average_precision_score(y[i], both[i], sample_weight=w[i]) - average_precision_score(y[i], base[i], sample_weight=w[i])
+                for i in boots]
+        stack.append({"inputs": f"gradient boosting + {n}", "PR-AUC": average_precision_score(y, both, sample_weight=w),
+                      "change 95% low": np.percentile(diff, 2.5), "change 95% high": np.percentile(diff, 97.5)})
+    # 4. Pre-warm windows on the same decisions
     ref_cold, ref_waste = simulate(s["idle"].to_numpy(np.float64), s["minutes_left"].to_numpy(np.float64),
                                    Windows(np.full(len(s), 10.0)))
     ref = float(np.average(ref_waste * s["mem_mb"].to_numpy() / 1024, weights=w))
@@ -105,7 +135,7 @@ def main() -> None:
             pw.append({"policy": f"{n} distribution q{lo:g}-{hi:g}", **score_windows(s, win, ref)})
 
     tables = {"prediction": pred, "bands": pd.DataFrame(bands), "cascade": pd.DataFrame(cascade),
-              "prewarm": pd.DataFrame(pw)}
+              "stacking": pd.DataFrame(stack), "prewarm": pd.DataFrame(pw)}
     with pd.option_context("display.width", 250, "display.max_columns", 30, "display.float_format", "{:.3f}".format):
         for k, t in tables.items():
             print(f"\n== {k}\n{t.to_string()}")
