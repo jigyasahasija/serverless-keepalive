@@ -165,15 +165,19 @@ class Simulator:
     def __init__(self, trace: Trace, train_frac: float = 0.7, k: int = REFERENCE_WINDOW,
                  features: Callable[[pd.DataFrame], pd.DataFrame] | None = history_features,
                  cold_cost_s: np.ndarray | None = None):
-        self.trace = trace
-        self.k = k
-        self.test_start = int(train_frac * trace.n_days) * MINUTES_PER_DAY
-        if not 0 < self.test_start < trace.n_days * MINUTES_PER_DAY:
+        test_start = int(train_frac * trace.n_days) * MINUTES_PER_DAY
+        if not 0 < test_start < trace.n_days * MINUTES_PER_DAY:
             raise ValueError(f"train_frac={train_frac} leaves no training or no test days")
         decisions = build_decisions(trace)
         if features is not None:
             extra = features(decisions)
             decisions = pd.concat([decisions, extra.drop(columns=decisions.columns, errors="ignore")], axis=1)
+        self._setup(trace, decisions, test_start, k, cold_cost_s)
+
+    def _setup(self, trace: Trace, decisions: pd.DataFrame, test_start: int, k: int, cold_cost_s) -> None:
+        self.trace = trace
+        self.k = k
+        self.test_start = test_start
         self.decisions = decisions
         self.history = decisions.drop(columns=OUTCOME_COLUMNS)
         self.outcome = decisions[OUTCOME_COLUMNS]
@@ -184,6 +188,28 @@ class Simulator:
         self.train_rows = np.flatnonzero((end < self.test_start) & (end + idle + 1 < self.test_start))
         self.cold_cost_s = None if cold_cost_s is None else np.asarray(cold_cost_s, np.float64)
         self._reference_waste: float | None = None
+
+    def validation(self, days: int = 2) -> "Simulator":
+        """A simulator over the training days only, scoring their last `days` days: the place to choose thresholds,
+        quantiles or hyperparameters without looking at the test days. Choose there, then run the chosen policy here.
+
+        It reuses this simulator's decisions and features (all causal), and treats the end of the training days as the
+        end of the trace: a gap that ends in the test days is unknown, as if the trace stopped there.
+        """
+        train_days = self.test_start // MINUTES_PER_DAY
+        if not 0 < days < train_days:
+            raise ValueError(f"days must be between 1 and {train_days - 1}")
+        cut = self.test_start
+        d = self.decisions[self.decisions["end"].to_numpy() < cut].reset_index(drop=True)
+        late = (d["end"] + d["idle"] + 1 >= cut).to_numpy()  # NaN compares False: already unknown
+        d.loc[late, OUTCOME_COLUMNS] = np.nan
+        d["minutes_left"] = (cut - d["end"] - 1).astype(np.int32)
+        keep = self.trace.minute < cut
+        trace = Trace(self.trace.name, train_days, self.trace.funcs, self.trace.func[keep], self.trace.minute[keep],
+                      self.trace.count[keep])
+        v = object.__new__(Simulator)
+        v._setup(trace, d, (train_days - days) * MINUTES_PER_DAY, self.k, self.cold_cost_s)
+        return v
 
     @property
     def train(self) -> pd.DataFrame:
@@ -281,6 +307,14 @@ class Simulator:
         table = self.run([make_policy(v) for v in values]).table
         table.insert(0, "value", list(values))
         return table
+
+
+def best_within(table: pd.DataFrame, max_waste: float = 100.0, waste: str = f"waste vs fixed {REFERENCE_WINDOW} %",
+                cold: str = "cold %") -> str:
+    """The policy with the fewest cold starts among those wasting at most `max_waste` (default: no more memory than the
+    fixed 10-minute policy, the proposal's goal). Falls back to the least wasteful policy if none qualifies."""
+    ok = table[table[waste] <= max_waste]
+    return str(ok[cold].idxmin() if len(ok) else table[waste].idxmin())
 
 
 def plot_tradeoff(results: Results | pd.DataFrame | None = None, curves: dict[str, pd.DataFrame] | None = None,

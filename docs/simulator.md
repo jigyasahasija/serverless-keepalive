@@ -58,6 +58,22 @@ The adapters use the columns in `features.FEATURES` by default; pass `features=[
 
 **Trade-off curves.** `sim.sweep(lambda t: ClassifierPolicy(gb, k=60, threshold=t, name=f"t={t}"), [0.1, 0.5, 0.9])` gives one row per value. Reuse one model object, so it is trained only once. To plot it: `plot_tradeoff(results, {"GB gate": curve})`.
 
+**Choosing a setting without touching the test days.** `sim.validation(days=2)` returns a simulator over the training days only. It trains on all but the last `days` of them and scores those last days. Choose a threshold, quantile pair or hyperparameter there, then run only the chosen policy on `sim`:
+
+```python
+val = sim.validation(days=2)
+table = val.run([QuantilePolicy(Q(lo), Q(hi), name=f"q{lo}-{hi}") for lo, hi in pairs]).table
+chosen = best_within(table, max_waste=100)   # fewest cold starts at no more memory than fixed 10 minutes
+```
+
+Settings chosen this way may not carry over. On Huawei, every policy's waste relative to fixed 10 is about 1.5 times higher on the test days than on the validation days, so compare policies chosen the same way, not against a fixed budget.
+
+**Rare functions count as much as busy ones.** `weight="function"` on any adapter weights each training decision by one over its function's decision count. Busy functions otherwise dominate training, because they make most decisions.
+
+**A different policy per group.** `ByGroup({"<= 1 per hour": policy_a, "> 1 per minute": policy_b}, sim.frequency_tier(), default=policy_c)` applies each policy to its own functions, e.g. a different quantile pair per frequency tier.
+
+**Histogram features.** `features.HIST_FEATURES` adds the hybrid histogram policy's own statistics to the model inputs: the 5th, 50th and 99th percentile of the function's past gaps up to 4 hours, the histogram's coefficient of variation, and its number of gaps. Use `features=FEATURES + HIST_FEATURES`.
+
 ## Metrics
 
 | Column | Meaning |

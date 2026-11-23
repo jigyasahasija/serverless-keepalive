@@ -5,7 +5,7 @@ from sklearn.dummy import DummyClassifier
 from sklearn.tree import DecisionTreeClassifier
 
 from keepalive.data import MINUTES_PER_DAY, Trace
-from keepalive.features import FEATURES, history_features
+from keepalive.features import FEATURES, HIST_FEATURES, history_features
 from keepalive.policies import (AlwaysWarm, ClassifierPolicy, FixedKeepAlive, FunctionPolicy, HybridHistogram,
                                 NeverWarm, Oracle, QuantilePolicy, RegressorPolicy)
 from keepalive.simulator import Simulator, Windows, build_decisions, simulate
@@ -99,7 +99,7 @@ def test_features_use_only_the_past():
     # The 150th active minute is the last one both traces share; decisions up to the run ending there must match
     cut = 148
     pd.testing.assert_frame_equal(fa.iloc[:cut], fb.iloc[:cut])
-    assert list(fa.columns) == FEATURES
+    assert list(fa.columns) == FEATURES + HIST_FEATURES
 
 
 # --- model adapters --------------------------------------------------------------------------------------------
@@ -197,3 +197,66 @@ def test_a_model_trained_on_one_trace_runs_on_another():
     # What it learned carries over: keep the frequent functions 10 minutes, unload the rare one at once
     assert out.loc[out.func != 1, "keep_until"].eq(10).all()
     assert out.loc[out.func == 1, "keep_until"].eq(0).all()
+
+
+# --- validation split, weights, per-group policies ---------------------------------------------------------------
+
+def test_validation_matches_a_trace_cut_at_the_training_days():
+    from keepalive.simulator import best_within
+    minutes = [every(5), every(30), every(400, n_days=4), every(7, n_days=4)[:300]]
+    sim = Simulator(make_trace(minutes, n_days=4), train_frac=0.75)  # test day 3
+    val = sim.validation(days=1)  # trains on days 0-1, scores day 2
+    cut = make_trace([[m for m in f if m < 3 * MINUTES_PER_DAY] for f in minutes], n_days=3)
+    direct = Simulator(cut, train_frac=2 / 3)
+    assert val.test_start == direct.test_start == 2 * MINUTES_PER_DAY
+    cols = ["func", "end", "idle", "minutes_left", "prev_idle"]
+    pd.testing.assert_frame_equal(val.decisions[cols].reset_index(drop=True), direct.decisions[cols].reset_index(drop=True))
+    policies = lambda: [FixedKeepAlive(10), FixedKeepAlive(60), HybridHistogram()]  # noqa: E731
+    pd.testing.assert_frame_equal(val.run(policies()).table, direct.run(policies()).table)
+    # Nothing from the test day leaks into the validation simulator
+    assert (val.decisions["end"] < sim.test_start).all()
+    assert (val.decisions["end"] + val.decisions["idle"].fillna(0) + 1 < sim.test_start).all()
+    assert best_within(val.run(policies()).table) == "Fixed 10 min"
+
+
+def test_best_within_picks_fewest_cold_starts_under_the_waste_cap():
+    from keepalive.simulator import best_within
+    t = pd.DataFrame({"cold %": [5.0, 3.0, 1.0], "waste vs fixed 10 %": [90.0, 100.0, 120.0]}, index=["a", "b", "c"])
+    assert best_within(t) == "b"
+    assert best_within(t, max_waste=150) == "c"
+    assert best_within(t, max_waste=50) == "a"  # none qualifies: the least wasteful
+
+
+def test_function_weights_make_every_function_count_the_same():
+    from keepalive.policies import function_weights
+    train = pd.DataFrame({"func": [0] * 9 + [1]})
+    w = function_weights(train)
+    assert w[:9].sum() == pytest.approx(w[9:].sum())
+    assert w.mean() == pytest.approx(1)
+
+
+def test_weighted_training_reaches_pipelines_and_plain_models():
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.impute import SimpleImputer
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    sim = Simulator(make_trace([every(5), every(360)]), train_frac=0.5)
+    pipeline = make_pipeline(SimpleImputer(), StandardScaler(), LogisticRegression())  # a function's first gap is NaN
+    for model in (DecisionTreeClassifier(random_state=0), pipeline):
+        name = type(model).__name__
+        sim.run([ClassifierPolicy(model, features=["lag1"], weight="function", name=name)])  # must not raise
+    with pytest.raises(ValueError):
+        ClassifierPolicy(DecisionTreeClassifier(), weight="decision")
+
+
+def test_by_group_applies_each_policy_to_its_own_functions():
+    from keepalive.policies import ByGroup
+    sim = Simulator(make_trace([every(5), every(30), every(7)]), train_frac=0.5)
+    groups = np.array(["busy", "rare", "busy"])
+    out = sim.run([ByGroup({"busy": FixedKeepAlive(10), "rare": HybridHistogram()}, groups, name="mixed")]).outcomes["mixed"]
+    assert out.loc[out.func != 1, "keep_until"].eq(10).all()
+    assert (out.loc[out.func == 1, "prewarm"] > 0).all()  # the histogram learned the 30-minute period
+    with pytest.raises(ValueError, match="no policy for groups"):
+        sim.run([ByGroup({"busy": FixedKeepAlive(10)}, groups, name="incomplete")])
+    t = sim.run([ByGroup({"busy": FixedKeepAlive(10)}, groups, default=FixedKeepAlive(60), name="with default")]).table
+    assert t.loc["with default", "cold %"] == 0
