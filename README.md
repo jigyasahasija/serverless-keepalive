@@ -46,6 +46,7 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
 - `scripts/simulate.py`: runs the simulator with the baselines on one processed trace and writes a table and a trade-off figure to `results/` (`uv run python scripts/simulate.py --sample-frac 0.1`).
 - `scripts/midterm_experiments.py`: every number and figure in the midterm report. On a 10% sample of Azure it fits the clusters, trains logistic regression and gradient boosting ("invoked again within k minutes") and an idle-time regressor, and runs them as policies in the simulator next to the baselines. It also trains quantile models of the next gap for the learned pre-warm policy, choosing the quantile pair on the last two training days. It writes tables to `results/midterm/` and figures to `homepage/assets/images/midterm/` (`uv run python scripts/midterm_experiments.py --sample-frac 0.1`, about 7 minutes).
 - `scripts/prewarm_experiments.py`: next steps 1, 3 and 4 of the midterm report. On Azure (10%) and Huawei R2 it compares variants of the learned pre-warm policy (histogram features, per-function weights, a quantile pair per frequency tier), each chosen on the last two training days and scored once on the test days. Writes `results/prewarm/` (`uv run python scripts/prewarm_experiments.py`, about 25 minutes).
+- `scripts/final_figures.py`: the final report's comparison figures, built from the saved tables in `results/midterm/` and `results/prewarm/` without retraining anything. Writes `homepage/assets/images/final/` (`uv run python scripts/final_figures.py`, seconds).
 - `scripts/decision_models/`: the decision-model test (next step 5), run partly on PACE ICE; see `docs/decision_models.md`.
   - `export_sample.py`: picks 3,000 Azure test decisions, describes each in words, and writes the requests and the gradient boosting predictions for them to `data/decision_models/`.
   - `score_d3.py`: sends the requests to a D3 model served by vLLM and saves its answers.
@@ -78,7 +79,7 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
   - `_layouts/`: page templates (`default.html`, `home.html` for the overview, `report.html` for the reports).
   - `_includes/`: `figure.html` (an image with a caption) and `gantt.html` (draws the Gantt chart).
   - `_data/`: `gantt.yml`, the Gantt chart's tasks, owners and dates; `team.yml`, the optional team list.
-  - `assets/`: `css/style.css`, `js/toc.js` (the reports' table of contents) and `images/` (`midterm/` holds the midterm report's figures).
+  - `assets/`: `css/style.css`, `js/toc.js` (the reports' table of contents) and `images/` (`midterm/` and `final/` hold each report's figures).
 - `publish.sh`: publishes `homepage/` to the `gh-pages` branch (see below).
 - `.github/workflows/publish-site.yml`: the same publish step as a manually started Actions job.
 - `.gitignore`: keeps `data/`, virtual environments, caches and the built site out of git.
