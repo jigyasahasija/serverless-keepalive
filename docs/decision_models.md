@@ -85,17 +85,22 @@ The training set is 30,000 decisions from Azure days 0–6 and the validation se
     scp data/decision_models/azure_finetune_*.jsonl pace:~/projects/CS7641-Group-23/data/decision_models/
     ssh pace 'cd ~/projects/CS7641-Group-23 && sbatch scripts/pace/d3_finetune.sbatch'
 
-The job builds its own environment (`~/scratch/d3-ft/.venv`, transformers 5.17.0 and peft) on the first run and reads the Mini weights downloaded in step 2. Head-only takes about 10 minutes on an L40S; LoRA takes about 4 hours.
+The job builds its own environment (`~/scratch/d3-ft/.venv`, transformers 5.17.0 and peft) on the first run and reads the Mini weights downloaded in step 2. Head-only takes about 10 minutes on an L40S; LoRA takes about 4 hours, so the job asks for 8.
 
 | D3 Mini | PR-AUC | ROC-AUC |
 |---|---|---|
 | Released, served by vLLM | 0.930 | 0.988 |
 | Released, through `finetune_d3.py` | 0.931 | 0.988 |
 | Readout fine-tuned (head) | 0.933 | 0.989 |
+| LoRA fine-tuned (rank 16, one epoch, best of 15 checks at step 6,500) | 0.944 | 0.991 |
+| Gradient boosting, for reference | **0.948** | **0.991** |
+
+So fine-tuned on our trace, D3 Mini matches gradient boosting at best: the decision model learns what the tabular model already knows and adds nothing on top.
 
 - **The fine-tuning code reproduces the served model** (0.931 against 0.930), so differences come from training.
 - **Retraining the readout barely changes the yes/no question** and still adds nothing to gradient boosting (stacking 0.948 against 0.948).
-- **It does sharpen the next-gap distribution.** Pre-warm windows from it at q0.25–0.95 drop from 9.3% to 4.3% cold, but at 138% of fixed-10 waste. Gradient boosting q0.25–0.95 gets 6.0% at 97%, and q0.05–0.99 gets 1.4% at 125%.
+- **LoRA nearly closes the gap** (0.944 against 0.948, the same ROC-AUC), but it is still not better, and stacking it with gradient boosting gives 0.948 with a 95% interval for the change of −0.002 to +0.003. Letting it decide inside gradient boosting's unsure band gives 0.946–0.948. It took 3.7 hours of L40S time to train, against seconds for gradient boosting.
+- **Fine-tuning does sharpen the next-gap distribution.** Pre-warm windows from it at q0.25–0.95 drop from 9.3% to 4.3% cold (head) or 4.5% (LoRA), but at 133–138% of fixed-10 waste. Gradient boosting q0.25–0.95 gets 6.0% at 97%, and q0.05–0.99 gets 1.4% at 125%.
 
 ## Notes
 
