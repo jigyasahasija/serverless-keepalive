@@ -49,8 +49,10 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
 - `scripts/decision_models/`: the decision-model test (next step 5), run partly on PACE ICE; see `docs/decision_models.md`.
   - `export_sample.py`: picks 3,000 Azure test decisions, describes each in words, and writes the requests and the gradient boosting predictions for them to `data/decision_models/`.
   - `score_d3.py`: sends the requests to a D3 model served by vLLM and saves its answers.
+  - `finetune_d3.py`: fine-tunes D3 Mini on our questions (readout only, or LoRA) on a PACE GPU, then answers the same requests. `export_sample.py --finetune` writes its training data.
   - `analyze.py`: compares D3 with gradient boosting on those decisions and writes `results/decision_models/`.
 - `scripts/pace/d3.sbatch`: the PACE ICE GPU job that serves each D3 size with vLLM and runs `score_d3.py`.
+- `scripts/pace/d3_finetune.sbatch`: the PACE ICE GPU job that runs `finetune_d3.py`.
 - `tests/`: unit tests (`uv run --with pytest pytest`).
   - `test_simulator.py`: checks the simulator's warm/cold and waste counting, that features use only each function's past, the baselines, the model adapters, the Huawei cold-start join and the cluster groups.
 - `notebooks/`: `azure_eda.ipynb` and `huawei_eda.ipynb`, the exploratory analysis of each trace; `simulator_example.ipynb`, a worked example of the simulator from baselines to a model and Azure-to-Huawei transfer; `notes_on_dataset.md`, what each column of the raw files means; and `README.md`, how to run the notebooks on a laptop or on PACE ICE.

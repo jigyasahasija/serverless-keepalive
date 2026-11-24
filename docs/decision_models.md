@@ -53,25 +53,52 @@ If `sinfo` shows other partition or GPU names, change the `#SBATCH` lines at the
 
 ## Result (Azure, 3,000 decisions, PACE ICE L40S, 2026-11-23)
 
-D3 Edge, Lite and Mini were asked as released, with no training on our data. All three answered every request; Mini ran at 43 decisions per second. Tables are in `results/decision_models/`.
+D3 Edge, Lite, Mini and Flash were asked as released, with no training on our data. All four answered every request; Mini ran at 43 decisions per second. Tables are in `results/decision_models/`.
 
 | Model | PR-AUC "longer than 10 min" | ROC-AUC |
 |---|---|---|
 | Gradient boosting (trained on our decisions) | **0.948** | **0.991** |
 | D3 Mini (4B), as released | 0.930 | 0.988 |
 | D3 Lite (0.8B), as released | 0.913 | 0.973 |
+| D3 Flash (9B), as released | 0.911 | 0.984 |
 | D3 Edge (0.6B), as released | 0.710 | 0.966 |
 
-- **D3 Mini comes close to gradient boosting with no training at all.** It reaches 0.930 against 0.948. Laya reached 0.69 on the earlier prototype's sample.
+- **D3 Mini comes close to gradient boosting with no training at all.** It reaches 0.930 against 0.948. Laya reached 0.69 on the earlier prototype's sample. The larger Flash does no better (0.911).
 - **It adds nothing to gradient boosting.**
   - Cascade: inside gradient boosting's unsure bands, gradient boosting still orders gaps better, and letting D3 decide there lowers PR-AUC to 0.930–0.948.
   - Stacking: combining both models' log-odds gives 0.947 against 0.948, with a 95% bootstrap interval for the change of −0.001 to 0.000.
 - **Its gap distribution makes worse pre-warm windows** than the weighted quantile models at similar memory. For example, Mini q0.25–0.95 gets 9.3% cold at 125% waste, where gradient boosting q0.05–0.99 gets 1.4% at 125%.
 
-The two models make the same mistakes, so for this task a general decision model doesn't replace or improve a tabular model trained on the trace. Untested: D3 Flash and 27B, and fine-tuning, which D3's docs don't cover.
+The two models make the same mistakes, so for this task a general decision model doesn't replace or improve a tabular model trained on the trace. Untested: D3 27B. Fine-tuning Mini is below.
+
+## Fine-tuning D3 Mini
+
+D3's docs don't cover fine-tuning, and its Hugging Face wrapper refuses `train()`. `scripts/decision_models/finetune_d3.py` therefore reruns D3's own text path (the backbone's last-token state times the answer readout) with gradients, and trains on our two questions:
+
+- **head:** freezes the backbone, caches each prompt's hidden state, and retrains only the answer readout, pulled toward the released readout.
+- **lora:** adds LoRA adapters (rank 16) to every linear layer of the backbone and trains them with the readout for one epoch, with gradient checkpointing so it fits in 48 GB.
+- **none:** the released model through the same code, as the baseline for both.
+
+The training set is 30,000 decisions from Azure days 0–6 and the validation set 3,000 from days 7–8. Each mode keeps its best validation checkpoint and then answers the same 3,000 test decisions as above.
+
+    uv run python scripts/decision_models/export_sample.py --finetune   # azure_finetune_{train,val}.jsonl
+    scp data/decision_models/azure_finetune_*.jsonl pace:~/projects/CS7641-Group-23/data/decision_models/
+    ssh pace 'cd ~/projects/CS7641-Group-23 && sbatch scripts/pace/d3_finetune.sbatch'
+
+The job builds its own environment (`~/scratch/d3-ft/.venv`, transformers 5.17.0 and peft) on the first run and reads the Mini weights downloaded in step 2. Head-only takes about 10 minutes on an L40S; LoRA takes about 4 hours.
+
+| D3 Mini | PR-AUC | ROC-AUC |
+|---|---|---|
+| Released, served by vLLM | 0.930 | 0.988 |
+| Released, through `finetune_d3.py` | 0.931 | 0.988 |
+| Readout fine-tuned (head) | 0.933 | 0.989 |
+
+- **The fine-tuning code reproduces the served model** (0.931 against 0.930), so differences come from training.
+- **Retraining the readout barely changes the yes/no question** and still adds nothing to gradient boosting (stacking 0.948 against 0.948).
+- **It does sharpen the next-gap distribution.** Pre-warm windows from it at q0.25–0.95 drop from 9.3% to 4.3% cold, but at 138% of fixed-10 waste. Gradient boosting q0.25–0.95 gets 6.0% at 97%, and q0.05–0.99 gets 1.4% at 125%.
 
 ## Notes
 
 - The response format matched the vLLM docs on vLLM 0.34.0rc1 nightly (`noul` and `probabilities` for yes/no; `probabilities` per option for choice). `score_d3.py` still saves each raw answer.
 - Throughput on one L40S: Lite answered 209 decisions per second and Mini 43. The whole job, including each model's first start, took 13 minutes.
-- Fine-tuning D3 is not documented.
+- Fine-tuning D3 is not documented; see the section above for how we did it.

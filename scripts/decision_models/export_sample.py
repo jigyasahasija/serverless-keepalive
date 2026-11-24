@@ -6,6 +6,11 @@
 #
 #   uv run python scripts/decision_models/export_sample.py
 # Writes data/decision_models/azure_sample.parquet (labels, weights, model predictions) and azure_requests.jsonl.
+#
+#   uv run python scripts/decision_models/export_sample.py --finetune
+# Instead writes the fine-tuning data, with the answers: azure_finetune_train.jsonl (decisions from training days 0-6)
+# and azure_finetune_val.jsonl (days 7-8, for choosing when to stop). Neither touches the test days.
+import argparse
 import json
 from pathlib import Path
 
@@ -62,9 +67,49 @@ def describe(r: pd.Series, gaps: list[float]) -> str:
     return " ".join(lines)
 
 
+def states_for(decisions: pd.DataFrame, rows: pd.DataFrame) -> list[str]:
+    """The description of each row of `rows` (a subset of `decisions`), using only that function's earlier gaps."""
+    prev = decisions["prev_idle"].to_numpy()
+    func = decisions["func"].to_numpy()
+    first = np.r_[True, func[1:] != func[:-1]]
+    start = np.maximum.accumulate(np.where(first, np.arange(len(decisions)), 0))
+    pos = {idx: i for i, idx in enumerate(decisions.index)}
+    states = []
+    for idx, r in rows.iterrows():
+        i = pos[idx]
+        g = prev[start[i]:i + 1]
+        states.append(describe(r, [float(x) for x in g[~np.isnan(g)][::-1]]))
+    return states
+
+
+def bucket_of(idle: float) -> str:
+    return next(name for name, (lo, hi) in BUCKETS.items() if lo <= idle <= hi)
+
+
+def export_finetune(sim: Simulator, n_train: int = 30_000, n_val: int = 3_000) -> None:
+    """Random decisions (their natural mix of short and long gaps) from the training days only, with their answers."""
+    val = sim.validation(days=2)
+    rng = np.random.default_rng(SEED)
+    for name, table, n in [("train", val.train, n_train), ("val", val.test[val.test["idle"].notna()], n_val)]:
+        rows = table.iloc[np.sort(rng.choice(len(table), min(n, len(table)), replace=False))]
+        states = states_for(val.decisions, rows)
+        with open(OUT / f"azure_finetune_{name}.jsonl", "w") as f:
+            for (idx, r), state in zip(rows.iterrows(), states):
+                answers = {"long_gap": "yes" if r["idle"] > K else "no", "next_gap": bucket_of(r["idle"])}
+                f.write(json.dumps({"decision": int(idx), "state": state, "questions": QUESTIONS, "answers": answers}) + "\n")
+        print(f"{name}: {len(rows):,} decisions from days {int(rows['end'].min()) // MINUTES_PER_DAY}-"
+              f"{int(rows['end'].max()) // MINUTES_PER_DAY}, {100 * (rows['idle'] > K).mean():.1f}% long gaps")
+
+
 def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--finetune", action="store_true", help="write the fine-tuning data instead of the test sample")
+    args = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     sim = Simulator(load_trace(ROOT / "data/processed/azure2019", "Azure 2019", 14, 0.1))
+    if args.finetune:
+        export_finetune(sim)
+        return
     train, test = sim.train, sim.test
     test = test[test["idle"].notna()]
     y_long = (test["idle"] > K).to_numpy()
@@ -94,18 +139,7 @@ def main() -> None:
         s[f"gb_q{q:g}"] = np.clip(np.expm1(m.predict(s[FEATURES].to_numpy())), 0, None)
 
     # Each decision's past gaps, newest first, from the full decision table (history only: rows up to this one)
-    d = sim.decisions
-    prev = d["prev_idle"].to_numpy()
-    func = d["func"].to_numpy()
-    first = np.r_[True, func[1:] != func[:-1]]
-    start = np.maximum.accumulate(np.where(first, np.arange(len(d)), 0))
-    pos = {idx: i for i, idx in enumerate(d.index)}
-    states = []
-    for idx, r in s.iterrows():
-        i = pos[idx]
-        g = prev[start[i]:i + 1]
-        states.append(describe(r, [float(x) for x in g[~np.isnan(g)][::-1]]))
-    s["state"] = states
+    s["state"] = states_for(sim.decisions, s)
 
     s = s.reset_index(names="decision")
     keep = ["decision", "func", "end", "idle", "minutes_left", "mem_mb", "long_gap", "weight", "gb_p_long"]
