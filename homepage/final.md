@@ -122,7 +122,7 @@ As a check of the simulator, on Huawei R2 it counts 94.07% cold starts when repl
 
 ## 4. Results and Discussion
 
-All Azure results use test days 9 to 13: 1.68 million decisions, against 3.0 million training decisions. All Huawei results use test days 21 to 30.
+All Azure results use test days 9 to 13: 1.68 million decisions. The training days hold 3.0 million decisions; the classifiers and regressor train on a random 1 million of them and the quantile models on 500,000. All Huawei results use test days 21 to 30.
 
 ### Visualizations
 
@@ -172,7 +172,7 @@ The gradient boosting regressor predicts `log1p` of the next gap with MAE 0.160,
 
 | Model | Training on our data | PR-AUC "longer than 10 min" | ROC-AUC |
 | --- | --- | --- | --- |
-| Gradient boosting | full training set, seconds | **0.948** | **0.991** |
+| Gradient boosting | 1 million training decisions, seconds | **0.948** | **0.991** |
 | D3 Mini (4B), LoRA fine-tuned | 30,000 decisions, 3.7 GPU-hours | 0.944 | **0.991** |
 | D3 Mini (4B), readout fine-tuned | 30,000 decisions, about 10 minutes | 0.933 | 0.989 |
 | D3 Mini (4B) | none | 0.930 | 0.988 |
@@ -199,6 +199,7 @@ We also tried combining D3 with gradient boosting, in two ways:
 | Pre-warm B (+ histogram features), q0.5–0.99 | quantile gradient boosting | 10.58 | 89% | 30.2 | 15.8 |
 | Pre-warm C (weighted per function), q0.25–0.9 | quantile gradient boosting | 5.89 | 93% | 20.2 | 6.9 |
 | Pre-warm C (weighted per function), q0.25–0.95 | quantile gradient boosting | 5.15 | 100% | 19.4 | 5.1 |
+| Pre-warm D (both), q0.5–0.99 | quantile gradient boosting | 13.96 | 89% | 29.1 | 21.8 |
 | Pre-warm D (both), q0.25–0.95 | quantile gradient boosting | 5.42 | 100% | 23.3 | 4.9 |
 | Pre-warm E (C with a pair per tier) | quantile gradient boosting | 5.00 | 107% | 32.9 | 22.3 |
 | Oracle, keep-alive only (≤ 240 min) | knows the future | 0.70 | 154% | 12.4 | 0.2 |
@@ -235,17 +236,17 @@ The two rows each for C and D come from two memory budgets on the validation day
 
 The reason is the imbalance between functions. Functions invoked at most once an hour are 55% of the Azure sample but only 3.9% of decisions, so an unweighted model mostly learns busy functions, whose gaps are a few minutes. Weighting teaches it the long, regular gaps of rare functions, which is where fixed windows fail. It also helps busy functions on Azure (6.9% cold for C against 16.2% for A), because the reload quantile the weighted model picks is lower.
 
-**Histogram features and per-tier pairs did not help.** Adding the histogram's own percentiles (B and D) changes cold % by less than half a point against A and C on Azure, and slightly helps on Huawei. Gradient boosting already recovers that information from the last five gaps and the running shares. Choosing a separate pair per frequency tier (E) did worse than a single pair on both traces: 5.00% at 107% against 5.15% at 100% on Azure, and 5.02% against 3.02% on Huawei. The pair that wins a tier on two validation days does not carry over to the test days. For example, E's cold rate for busy Azure functions rises to 22.3%.
+**Histogram features and per-tier pairs did not help.** Adding the histogram's own percentiles (B and D) changes cold % by less than half a point against A and C on Azure at the hybrid budget, and slightly helps on Huawei. At the fixed-10 budget, validation picked a narrow pair for D (13.96% cold, against 5.89% for C), so the histogram features also made the choice less stable. Gradient boosting already recovers that information from the last five gaps and the running shares. Choosing a separate pair per frequency tier (E) did worse than a single pair on both traces: 5.00% at 107% against 5.15% at 100% on Azure, and 5.02% against 3.02% on Huawei. The pair that wins a tier on two validation days does not carry over to the test days. For example, E's cold rate for busy Azure functions rises to 22.3%.
 
 **The hybrid histogram is still the best policy on both traces.** It gets 1.14% cold at 105% waste on Azure and 1.67% at 151% on Huawei, with no learning. It also serves rarely invoked functions best: 9.4% cold on Azure, against 19.4% for our best learned policy (Figure 6). It has two advantages over our models:
 - **It is per function.** Its histogram is that function's own gap distribution, so it never trades one function's accuracy for another's. Our models share one set of trees across 7,301 functions, and even with weighting the rare functions' gaps are underrepresented.
 - **It falls back safely.** When a function's histogram is unreliable, it keeps the function for the full 4 hours; our policy always trusts the model.
 
-Our best learned policy is closest to it at the low end of the curve. Some unchosen pairs reach 1.2% cold, but at 130 to 140% waste.
+Our learned policy comes closest at the low end of the curve. Some unchosen pairs reach about 1% cold (D q0.05–0.99: 0.98% at 130%), but at 130 to 140% waste, against the hybrid's 1.14% at 105%.
 
 **General-purpose decision models know what gradient boosting knows.** D3 Mini as released reaches PR-AUC 0.930, close to gradient boosting's 0.948, from a text description of each decision and no training on our data. Fine-tuning closes most of the remaining gap: 0.944 with LoRA, with the same ROC-AUC. But it never passes gradient boosting, and combining the two adds nothing (stacked 0.948, interval −0.002 to +0.003). The two models make the same mistakes. Larger is not better: the 9B Flash model scores 0.911, below the 4B Mini.
 
-As a pre-warm policy, D3's gap distribution is worse than the quantile models at similar memory. Mini gets 9.3% cold at 125% waste, while gradient boosting gets 6.0% at 97%. Its answers come in coarse buckets such as "1 to 4 hours", which cannot place a reload to the minute. D3 also costs far more: 3.7 GPU-hours to fine-tune and a GPU to serve at 43 decisions per second, while gradient boosting trains in seconds on a laptop CPU.
+As a pre-warm policy, D3's gap distribution is worse than the quantile models at similar memory. Mini gets 9.3% cold at 125% waste, while gradient boosting gets 6.0% at 97%. Fine-tuning sharpens D3's distribution but costs memory: head-only and LoRA reach 4.3% and 4.5% cold at 138% and 133% waste. At similar waste, gradient boosting q0.05–0.99 reaches 1.4% at 125%. Its answers come in coarse buckets such as "1 to 4 hours", which cannot place a reload to the minute. D3 also costs far more: 3.7 GPU-hours to fine-tune and a GPU to serve at 43 decisions per second, while gradient boosting trains in seconds on a laptop CPU.
 
 **The simulator agrees with the platform where it can be checked.** Replaying Huawei's own behavior gives 94.07% cold against 93.9% counted directly from its records. On Azure, the fixed 10-minute policy gives 11.46% cold, matching the 11.5% of gaps longer than 10 minutes in the exploratory analysis.
 
