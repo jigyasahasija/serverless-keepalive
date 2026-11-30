@@ -41,6 +41,8 @@ Authoring:
 
 ### Analysis
 
+{% include frequency_tier_analysis.md %}
+
 ### Model comparison
 
 ### Next steps
