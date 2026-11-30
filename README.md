@@ -57,7 +57,10 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
 - `tests/`: unit tests (`uv run --with pytest pytest`).
   - `test_simulator.py`: checks the simulator's warm/cold and waste counting, that features use only each function's past, the baselines, the model adapters, the Huawei cold-start join and the cluster groups.
 - `notebooks/`: `azure_eda.ipynb` and `huawei_eda.ipynb`, the exploratory analysis of each trace; `simulator_example.ipynb`, a worked example of the simulator from baselines to a model and Azure-to-Huawei transfer; `notes_on_dataset.md`, what each column of the raw files means; and `README.md`, how to run the notebooks on a laptop or on PACE ICE.
-- `results/`: `azure_eda.pdf` and `huawei_eda.pdf`, the two notebooks with their outputs (the notebooks in git have their outputs cleared); `simulation_*.csv` and `.png`, from `scripts/simulate.py`; and `midterm/`, from `scripts/midterm_experiments.py`.
+  - `feasibility/`: the early per-app prototype, kept as the record of the Laya results in the final report. It is separate from the `src/keepalive/` pipeline.
+    - `01_feasibility.ipynb`: the prototype's Azure analysis; section 9 tests and fine-tunes Laya. Its outputs are kept because the report quotes them. A rerun needs the original Azure CSVs in `data/azure/` (not the Parquet files from the data pipeline), and section 9 also needs `uv pip install laya==0.4.0`. The draft proposal and the `02_other_traces.ipynb` notebook it mentions are not in this repository.
+    - `keepalive.py`: the prototype's helper functions. Keep it in this folder: in `notebooks/` it would be imported instead of the `keepalive` package and break the other notebooks.
+- `results/`: `azure_eda.pdf` and `huawei_eda.pdf`, the two notebooks with their outputs (these two notebooks have their outputs cleared in git); `simulation_*.csv` and `.png`, from `scripts/simulate.py`; and `midterm/`, from `scripts/midterm_experiments.py`.
   - `midterm/`: the tables behind the midterm report, written by `scripts/midterm_experiments.py`:
     - `summary.json`: sample size, train/test decision counts, clustering metrics, classifier and regressor scores.
     - `clusters.csv`: per cluster, the number of functions, mean invocations per day and trigger mix (%).

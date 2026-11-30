@@ -21,6 +21,7 @@ Where every number comes from:
   results/midterm/          scripts/midterm_experiments.py   (clusters, classifiers, regressor, first policies)
   results/prewarm/          scripts/prewarm_experiments.py   (learned pre-warm variants, Azure and Huawei)
   results/decision_models/  scripts/decision_models/         (D3, see docs/decision_models.md)
+  Laya                      notebooks/feasibility/01_feasibility.ipynb, section 9 (saved outputs)
   assets/images/final/      scripts/final_figures.py         (comparison figures, from the tables above)
 {% endcomment %}
 
@@ -117,7 +118,7 @@ As a check of the simulator, on Huawei R2 it counts 94.07% cold starts when repl
 - **Cluster instead of trigger as the categorical feature.** The exploratory analysis found that triggers and clusters are nearly unrelated, and that idle times depend on the cluster.
 - **Classifier metrics on the rare class.** 88.5% of Azure gaps are within 10 minutes, so F1 and PR-AUC on "back within k" are near 1 for any model. We score the long-gap class, which is the one that turns into cold starts.
 - **Hybrid histogram per function, with a median forecast instead of ARIMA.** We apply the policy per function to match our decisions. Its ARIMA step for gaps over 4 hours is replaced by the median of the last 10 gaps.
-- **D3 instead of Jev and Laya.** The proposal named Jev and Laya as decision models. An early test of Laya reached PR-AUC 0.69 on a prototype sample, far below gradient boosting, so we moved to D3. D3 offers several sizes, gives a probability for every answer, and can be served with vLLM on the course's PACE ICE cluster.
+- **D3 instead of Jev and Laya.** The proposal named Jev and Laya as decision models. On an early prototype, Laya \[8\] reached PR-AUC 0.69 at best as released, and fine-tuning did not beat that. Gradient boosting reached 0.92 on the same test sample (see [Early Laya experiment](#early-laya-experiment)), so we moved to D3. D3 offers several sizes, gives a probability for every answer, and can be served with vLLM on the course's PACE ICE cluster.
 - **Cross-provider transfer was not completed.** The simulator can train on Azure and score on Huawei, but we spent the time on the pre-warm variants and D3 instead. It is listed under next steps.
 
 ## 4. Results and Discussion
@@ -250,6 +251,25 @@ As a pre-warm policy, D3's gap distribution is worse than the quantile models at
 
 **The simulator agrees with the platform where it can be checked.** Replaying Huawei's own behavior gives 94.07% cold against 93.9% counted directly from its records. On Azure, the fixed 10-minute policy gives 11.46% cold, matching the 11.5% of gaps longer than 10 minutes in the exploratory analysis.
 
+### Early Laya experiment
+
+Before D3, we tested Laya \[8\], a 421M-parameter text encoder that answers typed questions with probabilities. We asked it whether an app's next invocation would arrive more than 10 minutes later. We described each decision in two ways: the recent gaps alone, or the gaps plus summary statistics of the app's history. We scored Laya as released, then fine-tuned one copy per description on the same 3,000 training decisions (1,000 long gaps and 2,000 short) for 3 epochs. Fine-tuning and scoring both copies took 38 minutes on a laptop.
+
+**These scores cannot be compared directly with the D3 table.** This was our first prototype. It makes decisions per app instead of per function, on a sample of 5,000 of Azure's 24,274 apps. It trains on the trace's first 10 days and tests on its last 4. Long gaps are 2.2% of its test decisions, against 11.5% in the D3 test, and D3 was fine-tuned on 10 times as many decisions. Compare Laya only with the gradient boosting rows below. Every row is scored on the same 3,000 test decisions, weighted back to the true long-gap rate.
+
+| Model | PR-AUC "longer than 10 min" (95% interval) | ROC-AUC |
+| --- | --- | --- |
+| Gradient boosting, 2 million training decisions | **0.921** (0.886–0.953) | **0.997** |
+| Gradient boosting, the same 3,000 decisions as Laya | 0.888 (0.848–0.927) | 0.996 |
+| Laya as released, recent gaps only | 0.687 (0.619–0.742) | 0.934 |
+| Laya fine-tuned, recent gaps only | 0.645 (0.551–0.732) | 0.965 |
+| Laya as released, gaps plus summary | 0.299 (0.238–0.397) | 0.811 |
+| Laya fine-tuned, gaps plus summary | 0.484 (0.421–0.565) | 0.985 |
+
+Fine-tuning raised ROC-AUC for both descriptions, so Laya ranked decisions better overall. PR-AUC depends more on the decisions it rates most likely to be long gaps, and there the results were mixed. With the summary, PR-AUC rose from 0.299 to 0.484. With the gaps alone, it went from 0.687 to 0.645, but the intervals overlap, so that is not a clear drop. Neither fine-tuned copy beat the best released result, and gradient boosting trained on the same 3,000 decisions reached 0.888. We also asked the released model the question as a choice between "soon" and "later", which did no better than its best result (0.070 with the gaps alone, 0.316 with the summary).
+
+We did not try longer training or more data, so this doesn't show that Laya could never do better. We also did not run Laya in the simulator.
+
 ### Model comparison
 
 | Model | What it decides | Best result | Strengths | Limitations |
@@ -299,6 +319,8 @@ As a pre-warm policy, D3's gap distribution is worse than the quantile models at
 &#91;6\] vLLM Semantic Router Team, "[D3: Decision models](https://huggingface.co/vllm-sr/d3)," Hugging Face, 2026. \[Online\]. Available: <https://huggingface.co/vllm-sr/d3>
 
 &#91;7\] E. J. Hu *et al.*, "LoRA: Low-rank adaptation of large language models," in *Proc. Int. Conf. Learn. Represent. (ICLR)*, 2022.
+
+&#91;8\] N. M, "[Laya: A System 1 decision engine](https://github.com/NandhaKishorM/laya)," Convai Innovations, Sep. 2026. \[Online\]. Available: <https://github.com/NandhaKishorM/laya>
 
 ## Gantt Chart
 
