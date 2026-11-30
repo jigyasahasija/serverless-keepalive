@@ -3,6 +3,7 @@
 Baselines: `NeverWarm`, `AlwaysWarm`, `FixedKeepAlive`, `HybridHistogram` (Shahrad et al., ATC 2020) and `Oracle`.
 Adapters that turn a scikit-learn-style model into a policy: `ClassifierPolicy`, `RegressorPolicy`, `QuantilePolicy`.
 `FunctionPolicy` wraps any function of the decision inputs, for anything else (e.g. an LLM decision model).
+`ByGroup` applies a different policy to each group of functions (e.g. per frequency tier).
 
 Adapters train the model on the simulator's training rows when it is not fitted yet, and use it as is otherwise.
 """
@@ -13,7 +14,7 @@ import pandas as pd
 from sklearn.exceptions import NotFittedError
 from sklearn.utils.validation import check_is_fitted
 
-from keepalive.features import FEATURES, group_starts, recent_gaps
+from keepalive.features import FEATURES, group_starts, histogram_stats, recent_gaps
 from keepalive.simulator import Context, Policy, Windows
 
 HIST_RANGE = 240  # minutes: the hybrid histogram's range and the default cap on learned windows
@@ -93,40 +94,15 @@ class HybridHistogram(Policy):
         prev = h["prev_idle"].to_numpy(np.float64)
         # Only the functions being decided for need their histograms
         need = np.isin(func, np.unique(func[ctx.rows]))
-        pre = np.zeros(len(h))
-        keep = np.full(len(h), float(self.hist_range))
-        bounds = np.flatnonzero(np.r_[True, func[1:] != func[:-1], True])
-        bins = np.where((prev >= 1) & (prev <= self.hist_range), prev, 0).astype(np.int64)
-        for s, e in zip(bounds[:-1], bounds[1:]):
-            if need[s]:
-                pre[s:e], keep[s:e] = self._one_function(bins[s:e])
+        q, cv, total = histogram_stats(func, prev, (self.head_q, self.tail_q), self.hist_range, need)
+        ok = (total >= self.min_obs) & (cv >= self.cv_threshold)
+        pre = np.where(ok, np.floor((1 - self.margin) * q[:, 0]), 0)
+        keep = np.where(ok, np.ceil((1 + self.margin) * q[:, 1]), float(self.hist_range))
         if not self.prewarm:
             pre[:] = 0
         if self.forecast:
             pre, keep = self._forecast(func, prev, pre, keep)
         return Windows(keep[ctx.rows], pre[ctx.rows])
-
-    def _one_function(self, bins: np.ndarray, chunk: int = 4096):
-        n, r = len(bins), self.hist_range
-        pre, keep = np.zeros(n), np.full(n, float(r))
-        carry = np.zeros(r, np.int64)
-        for cs in range(0, n, chunk):
-            b = bins[cs:cs + chunk]
-            onehot = np.zeros((len(b), r), np.int64)
-            hit = np.flatnonzero(b > 0)
-            onehot[hit, b[hit] - 1] = 1
-            hist = np.cumsum(onehot, axis=0) + carry  # includes the gap that ended when this run started
-            carry = hist[-1]
-            total = hist.sum(axis=1)
-            cdf = np.cumsum(hist, axis=1)
-            head = (cdf >= np.ceil(self.head_q * total)[:, None]).argmax(axis=1) + 1  # in idle minutes
-            tail = (cdf >= np.ceil(self.tail_q * total)[:, None]).argmax(axis=1) + 1
-            mean = total / r
-            cv = np.divide(hist.std(axis=1), mean, out=np.zeros(len(total)), where=mean > 0)
-            ok = (total >= self.min_obs) & (cv >= self.cv_threshold)
-            pre[cs:cs + chunk] = np.where(ok, np.floor((1 - self.margin) * head), 0)
-            keep[cs:cs + chunk] = np.where(ok, np.ceil((1 + self.margin) * tail), r)
-        return pre, keep
 
     def _forecast(self, func, prev, pre, keep):
         start = group_starts(func)
@@ -167,13 +143,34 @@ def _subsample(train: pd.DataFrame, max_rows: int | None, seed: int) -> pd.DataF
     return train.sample(max_rows, random_state=seed).sort_index()
 
 
+def function_weights(train: pd.DataFrame) -> np.ndarray:
+    """One over each decision's function's number of training decisions, scaled to mean 1, so every function counts
+    the same in training however often it runs."""
+    counts = train["func"].map(train["func"].value_counts()).to_numpy(np.float64)
+    w = 1 / counts
+    return w * len(w) / w.sum()
+
+
+def _fit_weighted(model, X: np.ndarray, y: np.ndarray, w: np.ndarray | None):
+    if w is None:
+        return model.fit(X, y)
+    if hasattr(model, "steps"):  # a scikit-learn Pipeline routes the weight to its last step
+        return model.fit(X, y, **{f"{model.steps[-1][0]}__sample_weight": w})
+    return model.fit(X, y, sample_weight=w)
+
+
 class ModelPolicy(Policy):
-    """Shared plumbing: feature columns, training on the simulator's train rows, prediction on the decisions."""
+    """Shared plumbing: feature columns, training on the simulator's train rows, prediction on the decisions.
+
+    `weight="function"` weights each training decision by one over its function's decision count (see
+    `function_weights`), so rarely invoked functions count as much as busy ones."""
 
     def __init__(self, model, features: Sequence[str] = FEATURES, max_train_rows: int | None = 1_000_000,
-                 seed: int = 0, name: str | None = None):
+                 seed: int = 0, name: str | None = None, weight: str | None = None):
+        if weight not in (None, "function"):
+            raise ValueError("weight must be None or 'function'")
         self.model, self.features = model, list(features)
-        self.max_train_rows, self.seed = max_train_rows, seed
+        self.max_train_rows, self.seed, self.weight = max_train_rows, seed, weight
         self.name = name or type(model).__name__
 
     def target(self, train: pd.DataFrame) -> np.ndarray:
@@ -181,8 +178,12 @@ class ModelPolicy(Policy):
 
     def fit(self, train: pd.DataFrame) -> None:
         if not _is_fitted(self.model):
+            if self.weight == "function":
+                # Weights come from the full training set, before subsampling, so they reflect real decision counts
+                train = train.assign(_w=function_weights(train))
             t = _subsample(train, self.max_train_rows, self.seed)
-            self.model.fit(_matrix(t, self.features), self.target(t))
+            w = t["_w"].to_numpy() if self.weight == "function" else None
+            _fit_weighted(self.model, _matrix(t, self.features), self.target(t), w)
 
     def X(self, ctx: Context) -> np.ndarray:
         return _matrix(ctx.inputs, self.features)
@@ -233,9 +234,10 @@ class QuantilePolicy(Policy):
     reload can be scheduled any time ahead, so a function that runs once a day can be loaded shortly before."""
 
     def __init__(self, low_model, high_model, features: Sequence[str] = FEATURES, margin: float = 0.10,
-                 cap: float = HIST_RANGE, max_train_rows: int | None = 1_000_000, seed: int = 0, name: str | None = None):
-        self.low = ModelPolicy(low_model, features, max_train_rows, seed)
-        self.high = ModelPolicy(high_model, features, max_train_rows, seed)
+                 cap: float = HIST_RANGE, max_train_rows: int | None = 1_000_000, seed: int = 0, name: str | None = None,
+                 weight: str | None = None):
+        self.low = ModelPolicy(low_model, features, max_train_rows, seed, weight=weight)
+        self.high = ModelPolicy(high_model, features, max_train_rows, seed, weight=weight)
         for m in (self.low, self.high):
             m.target = _jittered_log_idle(seed)  # type: ignore[method-assign]
         self.margin, self.cap = margin, cap
@@ -280,3 +282,34 @@ class FunctionPolicy(Policy):
         if isinstance(out, tuple):
             return Windows(np.asarray(out[0]), np.asarray(out[1]))
         return Windows(np.asarray(out))
+
+
+class ByGroup(Policy):
+    """A different policy for each group of functions. `groups` has one label per function (index = func), e.g.
+    `Simulator.frequency_tier()`; `policies` maps a label to its policy, and `default` covers labels not in it.
+    Each policy is trained on all training decisions and decides only for its group's functions."""
+
+    def __init__(self, policies: dict[str, Policy], groups: pd.Series | np.ndarray, default: Policy | None = None,
+                 name: str = "By group"):
+        self.policies, self.default, self.name = policies, default, name
+        self.groups = np.asarray(groups)
+
+    def fit(self, train):
+        for p in {id(p): p for p in [*self.policies.values(), self.default] if p is not None}.values():
+            p.fit(train)
+
+    def windows(self, ctx):
+        label = self.groups[ctx.inputs["func"].to_numpy()]
+        keep, pre = np.zeros(len(ctx.rows)), np.zeros(len(ctx.rows))
+        done = np.zeros(len(ctx.rows), bool)
+        for g, policy in [*self.policies.items(), (None, self.default)]:
+            mine = ~done if g is None else (label == g)
+            if not mine.any():
+                continue
+            if policy is None:
+                missing = sorted(set(label[mine].tolist()))
+                raise ValueError(f"{self.name}: no policy for groups {missing} and no default")
+            w = policy.windows(Context(ctx.history, ctx.rows[mine], ctx.outcome)).validated(int(mine.sum()), policy.name)
+            keep[mine], pre[mine] = w.keep_until, w.prewarm
+            done |= mine
+        return Windows(keep, pre)

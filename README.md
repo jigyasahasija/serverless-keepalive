@@ -11,8 +11,8 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
   - `data.py`: loads a preprocessed trace (Azure Functions 2019 or one region of Huawei Cloud 2025) from `data/processed/`, splits each function's activity into busy runs, and builds 24-hour invocation profiles.
   - `clustering.py`: PCA on the 24-hour profiles, then KMeans and a Gaussian mixture, scored with silhouette and Davies-Bouldin.
   - `simulator.py`: the trace-driven keep-alive simulator. It replays a trace one decision (end of a run) at a time and scores a policy by cold starts and wasted memory. `docs/simulator.md` explains how to plug in a model.
-  - `policies.py`: the baselines (fixed windows, the hybrid histogram policy, an oracle) and adapters that turn a scikit-learn model into a policy.
-  - `features.py`: the default model inputs for each decision, built only from the function's past.
+  - `policies.py`: the baselines (fixed windows, the hybrid histogram policy, an oracle), adapters that turn a scikit-learn model into a policy (optionally trained with every function weighted equally), and `ByGroup`, which applies a different policy to each group of functions.
+  - `features.py`: the default model inputs for each decision, built only from the function's past, including the hybrid histogram policy's own statistics (`HIST_FEATURES`).
   - `coldstarts.py`: Huawei's recorded cold starts, to compare the simulator with what the platform did and to weight cold starts by their time.
 - `scripts/download_data.py`: step 1 of the data pipeline. It downloads the Azure trace and the needed Huawei folders into `data/raw/` (git-ignored) and drops nothing. `--dataset azure`, `huawei` or `both` (the default) picks the trace. It rewrites the Azure CSVs as Parquet in `data/raw/azure2019/`:
   - `invocations.parquet`: one row per function and minute with at least one invocation (`func`, `minute` counted from the start of day 0, `count`), sorted by function then minute.
@@ -45,6 +45,14 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
     - Leaves out every other metric, and the `cpu_request` and `runtime` columns.
 - `scripts/simulate.py`: runs the simulator with the baselines on one processed trace and writes a table and a trade-off figure to `results/` (`uv run python scripts/simulate.py --sample-frac 0.1`).
 - `scripts/midterm_experiments.py`: every number and figure in the midterm report. On a 10% sample of Azure it fits the clusters, trains logistic regression and gradient boosting ("invoked again within k minutes") and an idle-time regressor, and runs them as policies in the simulator next to the baselines. It also trains quantile models of the next gap for the learned pre-warm policy, choosing the quantile pair on the last two training days. It writes tables to `results/midterm/` and figures to `homepage/assets/images/midterm/` (`uv run python scripts/midterm_experiments.py --sample-frac 0.1`, about 7 minutes).
+- `scripts/prewarm_experiments.py`: next steps 1, 3 and 4 of the midterm report. On Azure (10%) and Huawei R2 it compares variants of the learned pre-warm policy (histogram features, per-function weights, a quantile pair per frequency tier), each chosen on the last two training days and scored once on the test days. Writes `results/prewarm/` (`uv run python scripts/prewarm_experiments.py`, about 25 minutes).
+- `scripts/decision_models/`: the decision-model test (next step 5), run partly on PACE ICE; see `docs/decision_models.md`.
+  - `export_sample.py`: picks 3,000 Azure test decisions, describes each in words, and writes the requests and the gradient boosting predictions for them to `data/decision_models/`.
+  - `score_d3.py`: sends the requests to a D3 model served by vLLM and saves its answers.
+  - `finetune_d3.py`: fine-tunes D3 Mini on our questions (readout only, or LoRA) on a PACE GPU, then answers the same requests. `export_sample.py --finetune` writes its training data.
+  - `analyze.py`: compares D3 with gradient boosting on those decisions and writes `results/decision_models/`.
+- `scripts/pace/d3.sbatch`: the PACE ICE GPU job that serves each D3 size with vLLM and runs `score_d3.py`.
+- `scripts/pace/d3_finetune.sbatch`: the PACE ICE GPU job that runs `finetune_d3.py`.
 - `tests/`: unit tests (`uv run --with pytest pytest`).
   - `test_simulator.py`: checks the simulator's warm/cold and waste counting, that features use only each function's past, the baselines, the model adapters, the Huawei cold-start join and the cluster groups.
 - `notebooks/`: `azure_eda.ipynb` and `huawei_eda.ipynb`, the exploratory analysis of each trace; `simulator_example.ipynb`, a worked example of the simulator from baselines to a model and Azure-to-Huawei transfer; `notes_on_dataset.md`, what each column of the raw files means; and `README.md`, how to run the notebooks on a laptop or on PACE ICE.
@@ -57,6 +65,13 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
     - `sweep_fixed.csv`, `sweep_lr60.csv`, `sweep_gb60.csv`: the trade-off curves of Figure 3 (fixed window, and the probability threshold of each classifier).
     - `prewarm_validation.csv`: the 12 quantile pairs of the learned pre-warm policy on the validation days (fitted on days 0 to 6, scored on days 7 and 8), from which the report's pair is chosen.
     - `sweep_prewarm.csv`: the same 12 pairs refitted on days 0 to 8 and scored on the test days (the green dots of Figure 3).
+  - `prewarm/`: written by `scripts/prewarm_experiments.py`, one set per trace (`azure_*`, `huawei_*`):
+    - `*_variants.csv`: each variant's pair chosen on the validation days at two memory budgets (no more than fixed 10 minutes, and no more than the hybrid histogram + forecast), with its test-day results.
+    - `*_validation.csv` and `*_test_sweeps.csv`: all 12 quantile pairs of every variant on the validation days and on the test days.
+    - `*_reference.csv`: fixed windows, the hybrid histogram and the per-tier variant on the test days, with cold % per frequency tier.
+    - `*_tradeoff.png`: every variant's pairs against the fixed-window curve and the hybrid histogram.
+    - `summary.json`: the chosen variant and per-tier pairs for each trace.
+  - `decision_models/`: written by `scripts/decision_models/analyze.py`: D3 against gradient boosting on 3,000 Azure test decisions (`azure_prediction.csv`, `azure_bands.csv`, `azure_cascade.csv`, `azure_stacking.csv`, `azure_prewarm.csv`).
 - `homepage/`: the Jekyll project site (see below).
   - `index.md`, `proposal.md`, `midterm.md`, `final.md`: the overview page and the three reports.
   - `_config.yml`, `Gemfile`: site settings and the Ruby gems that build it.
@@ -70,6 +85,7 @@ Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
 - `data/` (git-ignored, created by the pipeline): `raw/` from step 1 and `processed/` from step 2.
 - `pyproject.toml`, `uv.lock`: Python dependencies, managed with [uv](https://docs.astral.sh/uv/).
 - `docs/simulator.md`: how the simulator works, how to plug in a model, and what each metric means.
+- `docs/decision_models.md`: how to run the D3 decision-model test on PACE ICE and read its result.
 - `pyrightconfig.json`: type-checker settings (`uv run --group dev pyright`).
 
 ## Running the data pipeline

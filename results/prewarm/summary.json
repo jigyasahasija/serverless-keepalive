@@ -1,0 +1,24 @@
+{
+  "azure": {
+    "trace": "Azure 2019",
+    "hybrid_budget_validation": 106.92796024249604,
+    "best_variant": "C. midterm features, weighted per function",
+    "tier_pairs": {
+      "1 per hour to 1 per minute": "C q0.05-0.99",
+      "<= 1 per hour": "C q0.5-0.9",
+      "> 1 per minute": "C q0.5-0.9",
+      "not seen in training": "C q0.5-0.9"
+    }
+  },
+  "huawei": {
+    "trace": "Huawei 2025 R2",
+    "hybrid_budget_validation": 103.08719997554482,
+    "best_variant": "D. + histogram features, weighted per function",
+    "tier_pairs": {
+      "1 per hour to 1 per minute": "D q0.05-0.99",
+      "<= 1 per hour": "D q0.5-0.9",
+      "> 1 per minute": "D q0.5-0.95",
+      "not seen in training": "D q0.5-0.9"
+    }
+  }
+}
