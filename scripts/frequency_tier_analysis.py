@@ -31,15 +31,19 @@ TIERS = {
 def comparison_rows(key: str, summary: dict) -> pd.DataFrame:
     """Use the saved validation choice of model family, never the best test score.
 
-    The global policy uses that family's hybrid-budget pair. Variant E uses the
-    saved fixed-10-budget choice per tier; their test memory costs can differ.
+    Show that family's fixed-10-budget pair alongside E's fixed-10-budget choices
+    per tier. Retain the hybrid-budget pair as context. Matching the validation
+    budget does not guarantee equal test memory costs.
     """
     ref = pd.read_csv(PRE / f"{key}_reference.csv", index_col=0)
     variants = pd.read_csv(PRE / f"{key}_variants.csv")
     variant = summary["best_variant"]
-    chosen = variants[(variants["variant"] == variant) & (variants["budget"] == "hybrid budget")]
-    if len(chosen) != 1:
-        raise ValueError(f"{key}: expected one hybrid-budget row for {variant}, got {len(chosen)}")
+    chosen = {}
+    for budget in ("fixed 10 budget", "hybrid budget"):
+        rows = variants[(variants["variant"] == variant) & (variants["budget"] == budget)]
+        if len(rows) != 1:
+            raise ValueError(f"{key}: expected one {budget} row for {variant}, got {len(rows)}")
+        chosen[budget] = rows.iloc[0]
     tiered = ref[ref.index.str.startswith("E. ")]
     if len(tiered) != 1:
         raise ValueError(f"{key}: expected one saved per-tier policy, got {len(tiered)}")
@@ -48,8 +52,9 @@ def comparison_rows(key: str, summary: dict) -> pd.DataFrame:
     policies = [
         ("Fixed 10 min", ref.loc["Fixed 10 min"], "", "none", f"{key}_reference.csv"),
         ("Fixed 60 min", ref.loc["Fixed 60 min"], "", "none", f"{key}_reference.csv"),
-        (f"Global pair ({tag})", chosen.iloc[0], variant, "hybrid budget", f"{key}_variants.csv"),
+        (f"Global pair ({tag}, fixed 10)", chosen["fixed 10 budget"], variant, "fixed 10 budget", f"{key}_variants.csv"),
         ("Per-tier pairs (E)", tiered.iloc[0], variant, "fixed 10 budget per tier", f"{key}_reference.csv"),
+        (f"Global pair ({tag}, hybrid)", chosen["hybrid budget"], variant, "hybrid budget", f"{key}_variants.csv"),
         ("Histogram + forecast", ref.loc["Hybrid histogram + forecast"], "", "none", f"{key}_reference.csv"),
     ]
     rows = []
@@ -79,8 +84,8 @@ def plot_tiers(table: pd.DataFrame, trace: str, test_days: str, output: Path) ->
     policies = table["policy"].drop_duplicates().tolist()
     costs = table.drop_duplicates("policy").set_index("policy")[WASTE]
     labels = [f"{p} ({costs[p]:.0f}%)" for p in policies]
-    colors = ["#999999", "#c5c5c5", "#228833", "#4477aa", "#222222"]
-    fig, axes = plt.subplots(2, 2, figsize=(12, 7.6), layout="constrained")
+    colors = ["#999999", "#c5c5c5", "#228833", "#4477aa", "#66aa88", "#222222"]
+    fig, axes = plt.subplots(2, 2, figsize=(13, 8.4), layout="constrained")
     for ax, (tier, title) in zip(axes.flat, TIERS.items()):
         values = table[table["tier"] == tier].set_index("policy").loc[policies, COLD].to_numpy()
         bars = ax.barh(np.arange(len(policies)), values, color=colors, height=0.65)
@@ -98,7 +103,7 @@ def plot_tiers(table: pd.DataFrame, trace: str, test_days: str, output: Path) ->
         ax.set_axisbelow(True)
         ax.grid(axis="x", alpha=0.2)
         ax.spines[["top", "right"]].set_visible(False)
-    fig.suptitle(f"{trace}: test days {test_days}\n"
+    fig.suptitle(f"{trace}: test days {test_days}; fixed-10 validation-budget comparison + hybrid context\n"
                  "Policy labels show overall idle memory cost (% of fixed 10 min); lower cold % is better",
                  fontsize=12)
     fig.savefig(output, dpi=150)
