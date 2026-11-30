@@ -334,4 +334,4 @@ We did not try longer training or more data, so this doesn't show that Laya coul
 | Jigyasa Hasija  | Results by frequency tier (Figure 6, per-tier columns), per-tier pre-warm variant E, Limitations section |
 | Noella Wang     | D3 decision-model comparison (prediction, cascade, stacking, pre-warm from D3's distribution), decision-model analysis |
 | Jerry Chen      | Quantile gradient boosting models and per-function weighting (variants A to D), histogram features, idle-time regressor |
-| Harsh Gujarathi | Simulator extensions (validation split, per-group policies), D3 serving and fine-tuning on PACE ICE, comparison figures, Model comparison section, GitHub Pages site |
+| Harsh Gujarathi | Simulator extensions (validation split, per-group policies), early Laya experiment (testing and fine-tuning), D3 serving and fine-tuning on PACE ICE, comparison figures, Model comparison section, GitHub Pages site |
