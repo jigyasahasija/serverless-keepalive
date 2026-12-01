@@ -1,6 +1,4 @@
-# CS7641-Group-23
-
-CS 7641 (Fall 2026) project: learning keep-alive policies for serverless functions.
+Learning keep-alive policies for serverless functions.
 
 Site: https://github.gatech.edu/pages/hgujarathi3/CS7641-Group-23/
 
