@@ -1,0 +1,49 @@
+dataset,policy,variant,selection budget,quantile pair,source,tier,cold %,cold reduction vs fixed 10 (pp),overall cold %,waste vs fixed 10 %
+azure,Fixed 10 min,,none,,azure_reference.csv,<= 1 per hour,65.86718513442446,0.0,11.460594383193566,99.99999999999999
+azure,Fixed 10 min,,none,,azure_reference.csv,1 per hour to 1 per minute,9.926054652955278,0.0,11.460594383193566,99.99999999999999
+azure,Fixed 10 min,,none,,azure_reference.csv,> 1 per minute,5.794554560402542,0.0,11.460594383193566,99.99999999999999
+azure,Fixed 10 min,,none,,azure_reference.csv,not seen in training,8.19559773296428,0.0,11.460594383193566,99.99999999999999
+azure,Fixed 60 min,,none,,azure_reference.csv,<= 1 per hour,22.097563307781797,43.76962182664266,1.5653238221822736,154.28227259554166
+azure,Fixed 60 min,,none,,azure_reference.csv,1 per hour to 1 per minute,0.7412912611581464,9.184763391797132,1.5653238221822736,154.28227259554166
+azure,Fixed 60 min,,none,,azure_reference.csv,> 1 per minute,0.7010567676948518,5.09349779270769,1.5653238221822736,154.28227259554166
+azure,Fixed 60 min,,none,,azure_reference.csv,not seen in training,1.9876103861868986,6.207987346777382,1.5653238221822736,154.28227259554166
+azure,"Global pair (C, fixed 10)","C. midterm features, weighted per function",fixed 10 budget,C q0.25-0.9,azure_variants.csv,<= 1 per hour,20.20908699740235,45.65809813702211,5.890702244236415,93.02162224243965
+azure,"Global pair (C, fixed 10)","C. midterm features, weighted per function",fixed 10 budget,C q0.25-0.9,azure_variants.csv,1 per hour to 1 per minute,5.0325325711647695,4.8935220817905085,5.890702244236415,93.02162224243965
+azure,"Global pair (C, fixed 10)","C. midterm features, weighted per function",fixed 10 budget,C q0.25-0.9,azure_variants.csv,> 1 per minute,6.912570494367517,-1.1180159339649753,5.890702244236415,93.02162224243965
+azure,"Global pair (C, fixed 10)","C. midterm features, weighted per function",fixed 10 budget,C q0.25-0.9,azure_variants.csv,not seen in training,7.262422564913668,0.9331751680506128,5.890702244236415,93.02162224243965
+azure,Per-tier pairs (E),"C. midterm features, weighted per function",fixed 10 budget per tier,C q0.5-0.9,azure_reference.csv,<= 1 per hour,32.869049705971406,32.998135428453054,5.001302842826954,106.96255092710106
+azure,Per-tier pairs (E),"C. midterm features, weighted per function",fixed 10 budget per tier,C q0.05-0.99,azure_reference.csv,1 per hour to 1 per minute,0.7198258656545586,9.20622878730072,5.001302842826954,106.96255092710106
+azure,Per-tier pairs (E),"C. midterm features, weighted per function",fixed 10 budget per tier,C q0.5-0.9,azure_reference.csv,> 1 per minute,22.327338858238598,-16.532784297836056,5.001302842826954,106.96255092710106
+azure,Per-tier pairs (E),"C. midterm features, weighted per function",fixed 10 budget per tier,C q0.5-0.9,azure_reference.csv,not seen in training,15.494925530512718,-7.299327797548438,5.001302842826954,106.96255092710106
+azure,"Global pair (C, hybrid)","C. midterm features, weighted per function",hybrid budget,C q0.25-0.95,azure_variants.csv,<= 1 per hour,19.362858372244975,46.50432676217949,5.15107000449421,100.03783944098883
+azure,"Global pair (C, hybrid)","C. midterm features, weighted per function",hybrid budget,C q0.25-0.95,azure_variants.csv,1 per hour to 1 per minute,4.462817450778451,5.463237202176827,5.15107000449421,100.03783944098883
+azure,"Global pair (C, hybrid)","C. midterm features, weighted per function",hybrid budget,C q0.25-0.95,azure_variants.csv,> 1 per minute,5.101507177822484,0.6930473825800583,5.15107000449421,100.03783944098883
+azure,"Global pair (C, hybrid)","C. midterm features, weighted per function",hybrid budget,C q0.25-0.95,azure_variants.csv,not seen in training,6.600764465533149,1.5948332674311319,5.15107000449421,100.03783944098883
+azure,Histogram + forecast,,none,,azure_reference.csv,<= 1 per hour,9.43919425010757,56.42799088431689,1.1419596668547223,104.97556096744889
+azure,Histogram + forecast,,none,,azure_reference.csv,1 per hour to 1 per minute,0.7941461220043091,9.13190853095097,1.1419596668547223,104.97556096744889
+azure,Histogram + forecast,,none,,azure_reference.csv,> 1 per minute,0.8211975444167519,4.9733570159857905,1.1419596668547223,104.97556096744889
+azure,Histogram + forecast,,none,,azure_reference.csv,not seen in training,1.6844602609727164,6.511137471991564,1.1419596668547223,104.97556096744889
+huawei,Fixed 10 min,,none,,huawei_reference.csv,<= 1 per hour,92.35209235209236,0.0,27.660568062548833,100.0
+huawei,Fixed 10 min,,none,,huawei_reference.csv,1 per hour to 1 per minute,26.155095096041304,0.0,27.660568062548833,100.0
+huawei,Fixed 10 min,,none,,huawei_reference.csv,> 1 per minute,8.766556116521262,0.0,27.660568062548833,100.0
+huawei,Fixed 10 min,,none,,huawei_reference.csv,not seen in training,28.05605247465713,0.0,27.660568062548833,100.0
+huawei,Fixed 60 min,,none,,huawei_reference.csv,<= 1 per hour,61.28697691197691,31.06511544011545,4.040845389520018,199.32270525781522
+huawei,Fixed 60 min,,none,,huawei_reference.csv,1 per hour to 1 per minute,0.7006052450867277,25.454489850954577,4.040845389520018,199.32270525781522
+huawei,Fixed 60 min,,none,,huawei_reference.csv,> 1 per minute,1.244217241597837,7.522338874923425,4.040845389520018,199.32270525781522
+huawei,Fixed 60 min,,none,,huawei_reference.csv,not seen in training,23.22599880739416,4.83005366726297,4.040845389520018,199.32270525781522
+huawei,"Global pair (D, fixed 10)","D. + histogram features, weighted per function",fixed 10 budget,D q0.25-0.99,huawei_variants.csv,<= 1 per hour,17.248376623376625,75.10371572871573,5.19398554644695,157.61552231770958
+huawei,"Global pair (D, fixed 10)","D. + histogram features, weighted per function",fixed 10 budget,D q0.25-0.99,huawei_variants.csv,1 per hour to 1 per minute,4.0949264503501634,22.060168645691142,5.19398554644695,157.61552231770958
+huawei,"Global pair (D, fixed 10)","D. + histogram features, weighted per function",fixed 10 budget,D q0.25-0.99,huawei_variants.csv,> 1 per minute,6.706943534928916,2.0596125815923454,5.19398554644695,157.61552231770958
+huawei,"Global pair (D, fixed 10)","D. + histogram features, weighted per function",fixed 10 budget,D q0.25-0.99,huawei_variants.csv,not seen in training,22.003577817531305,6.052474657125824,5.19398554644695,157.61552231770958
+huawei,Per-tier pairs (E),"D. + histogram features, weighted per function",fixed 10 budget per tier,D q0.5-0.9,huawei_reference.csv,<= 1 per hour,25.97402597402597,66.37806637806639,5.018517747908951,156.55674778416346
+huawei,Per-tier pairs (E),"D. + histogram features, weighted per function",fixed 10 budget per tier,D q0.05-0.99,huawei_reference.csv,1 per hour to 1 per minute,0.6330468821676505,25.522048213873653,5.018517747908951,156.55674778416346
+huawei,Per-tier pairs (E),"D. + histogram features, weighted per function",fixed 10 budget per tier,D q0.5-0.95,huawei_reference.csv,> 1 per minute,26.658780286867067,-17.892224170345806,5.018517747908951,156.55674778416346
+huawei,Per-tier pairs (E),"D. + histogram features, weighted per function",fixed 10 budget per tier,D q0.5-0.9,huawei_reference.csv,not seen in training,31.335718545020868,-3.2796660703637386,5.018517747908951,156.55674778416346
+huawei,"Global pair (D, hybrid)","D. + histogram features, weighted per function",hybrid budget,D q0.1-0.9,huawei_variants.csv,<= 1 per hour,15.967712842712842,76.38437950937951,3.018554737168195,159.73919030198306
+huawei,"Global pair (D, hybrid)","D. + histogram features, weighted per function",hybrid budget,D q0.1-0.9,huawei_variants.csv,1 per hour to 1 per minute,1.881069479466984,24.27402561657432,3.018554737168195,159.73919030198306
+huawei,"Global pair (D, hybrid)","D. + histogram features, weighted per function",hybrid budget,D q0.1-0.9,huawei_variants.csv,> 1 per minute,4.465662561524324,4.300893554996938,3.018554737168195,159.73919030198306
+huawei,"Global pair (D, hybrid)","D. + histogram features, weighted per function",hybrid budget,D q0.1-0.9,huawei_variants.csv,not seen in training,18.962432915921287,9.093619558735842,3.018554737168195,159.73919030198306
+huawei,Histogram + forecast,,none,,huawei_reference.csv,<= 1 per hour,15.079365079365079,77.27272727272728,1.6679844090272289,150.88398167150902
+huawei,Histogram + forecast,,none,,huawei_reference.csv,1 per hour to 1 per minute,0.8159826961625183,25.339112399878786,1.6679844090272289,150.88398167150902
+huawei,Histogram + forecast,,none,,huawei_reference.csv,> 1 per minute,1.0456494645007288,7.720906652020533,1.6679844090272289,150.88398167150902
+huawei,Histogram + forecast,,none,,huawei_reference.csv,not seen in training,13.148479427549194,14.907573047107935,1.6679844090272289,150.88398167150902

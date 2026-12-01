@@ -22,7 +22,8 @@ Where every number comes from:
   results/prewarm/          scripts/prewarm_experiments.py   (learned pre-warm variants, Azure and Huawei)
   results/decision_models/  scripts/decision_models/         (D3, see docs/decision_models.md)
   Laya                      notebooks/feasibility/01_feasibility.ipynb, section 9 (saved outputs)
-  assets/images/final/      scripts/final_figures.py         (comparison figures, from the tables above)
+  results/prewarm/tier_comparison.csv  scripts/frequency_tier_analysis.py  (both providers, all frequency tiers and validation budgets)
+  assets/images/final/      scripts/final_figures.py and scripts/frequency_tier_analysis.py (comparison figures, from the tables above)
 {% endcomment %}
 
 **Summary.** We learned per-function keep-alive policies for serverless functions from two production traces and compared six models against two non-ML baselines in a trace-driven simulator. Predicting whether a function returns soon is easy: gradient boosting reaches PR-AUC 0.94 on Azure. But turning that prediction into a keep-alive window barely beats fixed windows. What works is predicting *when* the function returns and reloading it just before. Our learned pre-warm policy, trained with every function weighted equally, halves the cold starts of the fixed 10-minute window at the same memory on Azure: 5.15% against 11.46%. On Huawei the drop is from 10.44% to 3.02% against the unweighted policy. The hybrid histogram policy of Shahrad et al. \[1\], which needs no learning, is still the best policy on both traces. A general-purpose decision model (D3), even fine-tuned, matches gradient boosting but adds nothing to it.
@@ -65,7 +66,7 @@ All code is in the [repository]({{ site.repo_url }}): `scripts/preprocess_data.p
    - its last five gaps, and their mean, standard deviation, minimum, maximum and median;
    - the share of all earlier gaps that were within k minutes or over 4 hours;
    - the length and invocation count of the run that just ended, and the function's age, memory and time of day.
-   
+
    After the midterm we added the hybrid histogram policy's own statistics as optional features: the 5th, 50th and 99th percentiles of the function's past gaps up to 4 hours, their coefficient of variation, and their count. A unit test changes the future of the trace and checks that no feature changes.
 3. **Data transformation.** Gaps, counts and memory are heavy-tailed, so they enter as `log1p` values. Time of day is sine/cosine encoded so 23:59 sits next to 00:00. Logistic regression gets median imputation (with missing-value indicators, for functions with fewer than five past gaps) and `StandardScaler`; gradient boosting handles missing values itself.
 4. **Dimensionality reduction.** Clustering works on each function's 24-hour profile, its mean invocations in each of the 1,440 minutes of the day. We apply `log1p`, then `PCA` down to 20 components.
@@ -237,7 +238,7 @@ The two rows each for C and D come from two memory budgets on the validation day
 
 The reason is the imbalance between functions. Functions invoked at most once an hour are 55% of the Azure sample but only 3.9% of decisions, so an unweighted model mostly learns busy functions, whose gaps are a few minutes. Weighting teaches it the long, regular gaps of rare functions, which is where fixed windows fail. It also helps busy functions on Azure (6.9% cold for C against 16.2% for A), because the reload quantile the weighted model picks is lower.
 
-**Histogram features and per-tier pairs did not help.** Adding the histogram's own percentiles (B and D) changes cold % by less than half a point against A and C on Azure at the hybrid budget, and slightly helps on Huawei. At the fixed-10 budget, validation picked a narrow pair for D (13.96% cold, against 5.89% for C), so the histogram features also made the choice less stable. Gradient boosting already recovers that information from the last five gaps and the running shares. Choosing a separate pair per frequency tier (E) did worse than a single pair on both traces: 5.00% at 107% against 5.15% at 100% on Azure, and 5.02% against 3.02% on Huawei. The pair that wins a tier on two validation days does not carry over to the test days. For example, E's cold rate for busy Azure functions rises to 22.3%.
+**Histogram features and per-tier pairs did not consistently improve test performance.** Adding the histogram's own percentiles (B and D) changes cold % by less than half a point against A and C on Azure at the hybrid budget, and slightly helps on Huawei. At the fixed-10 budget, validation picked a narrow pair for D (13.96% cold, against 5.89% for C), so the histogram features also made the choice less stable. Gradient boosting already recovers that information from the last five gaps and the running shares. E reaches 5.00% cold at 107% waste on Azure and 5.02% at 157% on Huawei. The global pairs chosen under the hybrid validation budget reach 5.15% at 100% and 3.02% at 160%, respectively, but E uses the fixed-10-minute target per tier. These different validation choices need to be identified when comparing policies. The expanded frequency-tier analysis below compares both global budget choices and shows that E's aggregate gains under the fixed-10-minute target coexist with higher cold rates for rare, busy and unseen functions.
 
 **The hybrid histogram is still the best policy on both traces.** It gets 1.14% cold at 105% waste on Azure and 1.67% at 151% on Huawei, with no learning. It also serves rarely invoked functions best: 9.4% cold on Azure, against 19.4% for our best learned policy (Figure 6). It has two advantages over our models:
 - **It is per function.** Its histogram is that function's own gap distribution, so it never trades one function's accuracy for another's. Our models share one set of trees across 7,301 functions, and even with weighting the rare functions' gaps are underrepresented.
@@ -250,6 +251,8 @@ Our learned policy comes closest at the low end of the curve. Some unchosen pair
 As a pre-warm policy, D3's gap distribution is worse than the quantile models at similar memory. Mini gets 9.3% cold at 125% waste, while gradient boosting gets 6.0% at 97%. Fine-tuning sharpens D3's distribution but costs memory: head-only and LoRA reach 4.3% and 4.5% cold at 138% and 133% waste. At similar waste, gradient boosting q0.05–0.99 reaches 1.4% at 125%. Its answers come in coarse buckets such as "1 to 4 hours", which cannot place a reload to the minute. D3 also costs far more: 3.7 GPU-hours to fine-tune and a GPU to serve at 43 decisions per second, while gradient boosting trains in seconds on a laptop CPU.
 
 **The simulator agrees with the platform where it can be checked.** Replaying Huawei's own behavior gives 94.07% cold against 93.9% counted directly from its records. On Azure, the fixed 10-minute policy gives 11.46% cold, matching the 11.5% of gaps longer than 10 minutes in the exploratory analysis.
+
+{% include frequency_tier_analysis.md %}
 
 ### Early Laya experiment
 
@@ -331,7 +334,7 @@ We did not try longer training or more data, so this doesn't show that Laya coul
 | Name            | Final Contributions |
 | --------------- | ------------------- |
 | Arav Chadha     | Huawei R2 evaluation of the pre-warm policies (Figure 5, Huawei table), simulator check against Huawei's recorded cold starts, Datasets section |
-| Jigyasa Hasija  | Results by frequency tier (Figure 6, per-tier columns), per-tier pre-warm variant E, Limitations section |
+| Jigyasa Hasija  | Results by frequency tier (Figure 6, per-tier columns and expanded Azure/Huawei comparisons), fixed-10-minute validation-budget comparison, per-tier pre-warm variant E, Limitations section |
 | Noella Wang     | D3 decision-model comparison (prediction, cascade, stacking, pre-warm from D3's distribution), decision-model analysis |
 | Jerry Chen      | Quantile gradient boosting models and per-function weighting (variants A to D), histogram features, idle-time regressor |
 | Harsh Gujarathi | Simulator extensions (validation split, per-group policies), early Laya experiment (testing and fine-tuning), D3 serving and fine-tuning on PACE ICE, comparison figures, Model comparison section, GitHub Pages site |
